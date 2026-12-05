@@ -250,12 +250,31 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）；再加无权限用例后，Windows 123、Linux MSRV 124 passed（run #25）。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测；实测步骤见 `docs/WINDOWS_CHECKS.md`，尚未执行。
+### 5.1 Windows 路径实测（2026-12-05，脚本执行）
+
+`scripts/run-windows-checks.ps1` 已在 Windows 宿主机实际执行，退出码 0，输出 `target/windows-checks-result.md`（gitignored）。判定为 **4 PASS / 2 SKIP / 2 RECORD / 0 FAIL**。
+
+环境：`Microsoft Windows 11 家庭版 中文版 build 26300 (10.0.26300)`；非管理员；`LongPathsEnabled = 1`；用户 `%USERDOMAIN%\%USERNAME%`；Windows PowerShell `5.1.26100.10068`。
+
+| 用例 | exit | 关键字段 | 结论 |
+| --- | ---: | --- | --- |
+| 文件符号链接 | - | 无法创建符号链接：`Administrator privilege required` | **SKIP**：当前会话非管理员，未执行 |
+| 目录 junction（直接输入） | 0 | `status = success`、`count = 0`、`LINK_SKIPPED` | **PASS** |
+| 目录 junction（递归枚举） | 0 | `status = success`、`count = 1`、只枚举 `real.jpg`、`LINK_SKIPPED` | **PASS** |
+| 长路径 ≤260 | 0 | `status = success`、`count = 1`、无 warnings | **PASS** |
+| 长路径 >260（无前缀） | 0 | `status = success`、`count = 1`、无 warnings | **RECORD**：`LongPathsEnabled = 1` 下可读；仍不是契约承诺 |
+| 长路径 >260（`\\?\`） | 0 | `status = success`、`count = 1`、无 warnings | **RECORD**：无前缀形式也可读；仍不是契约承诺 |
+| UNC | - | 创建 SMB 共享返回 `Access is denied` | **SKIP**：当前会话权限不足，未执行 |
+| 无读取权限 | 2 | `status = error`、`data = null`、`PERMISSION_DENIED`、无 warnings | **PASS** |
+
+`RECORD` 只表示实际观察，不算规格通过；`SKIP` 也不算通过。要关闭文件符号链接与 UNC 两项，仍需在具备对应权限的环境复跑脚本。
+
+- 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）；再加无权限用例后，Windows 123、Linux MSRV 124 passed（run #25）。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，长路径 >260 仅记录，文件符号链接与 UNC 因环境权限不足跳过；结果见 §5.1。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 run #16 跑出 122 passed，并在当前 run #21 跑出 123 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），并新增半自动真实并发黑盒用例（§3）；Windows 已实际命中，Linux CI 已复核 123 项总计数，但普通日志未证明该用例命中。未命中时仍允许跳过；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入已有半自动黑盒用例（§3，`unreadable_input_reports_permission_denied_or_skips`）；Windows 宿主已实际命中 ACL 拒绝分支，Linux CI run #25 也通过。
-- Windows 路径边界的实测步骤见 `docs/WINDOWS_CHECKS.md`（符号链接 / junction / 长路径 / UNC / 无权限），**尚未执行**。
+- Windows 路径边界已由 `scripts/run-windows-checks.ps1` 部分执行：junction、长路径 ≤260、ACL 通过；>260 仅记录；文件符号链接与 UNC 跳过。清单在 `docs/WINDOWS_CHECKS.md`，后两项仍待有权限环境补测。
 - 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达；2026-12-05 按决策 21 保留为防御。

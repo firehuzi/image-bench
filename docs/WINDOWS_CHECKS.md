@@ -1,6 +1,6 @@
 # Windows 路径与权限实测清单
 
-**状态：** 待执行（2026-12-05 编写）。这些用例依赖 Windows 语义（重解析点、junction、长路径、UNC、ACL），Linux CI 覆盖不了。执行后把实际结果写回 `TESTING.md` §5；未执行的项不要写成“通过”。
+**状态：** 已由 `scripts/run-windows-checks.ps1` 于 2026-12-05 执行（4 PASS / 2 SKIP / 2 RECORD / 0 FAIL）；实际结果已回填 `TESTING.md` §5.1。文件符号链接与 UNC 因当前会话权限不足跳过，仍需在有权限环境补测。
 
 ## 前置
 
@@ -19,6 +19,18 @@ New-Item -ItemType Directory -Force $root | Out-Null
 
 **安全：** 只删链接本身。不要对 junction 用 `Remove-Item -Recurse`（PowerShell 5.1 会删进目标），用 `cmd /c rmdir <junction>`。
 
+## 一键执行
+
+下面的手工命令也可以交给 `scripts\run-windows-checks.ps1` 串起来跑。它会依次执行 §1–§5，记录 OS build、是否管理员、`LongPathsEnabled`、用户与 PowerShell 版本，把结果表写到 `target\windows-checks-result.md`。
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-windows-checks.ps1
+```
+
+判定列是 `PASS` / `FAIL` / `SKIP` / `RECORD`：`SKIP` 表示环境无法构造该用例（没有创建符号链接的权限、`New-SmbShare` 不可用、提升令牌仍能读取等），不算通过；`RECORD` 只用于 >260 的尽力而为结果。任一 `FAIL` 时脚本退出码为 1。
+
+脚本已在 Windows 11 家庭版、非管理员、PowerShell 5.1 下实际执行。每次使用带时间戳的运行目录，并清理本次运行目录；旧运行目录不会被自动删除，避免误删历史 junction。脚本退出 0 不等于所有用例通过，必须看逐行 `PASS` / `SKIP` / `RECORD`。
+
 ## 1. 文件符号链接
 
 ```powershell
@@ -30,7 +42,7 @@ $LASTEXITCODE
 $out.status; $out.data.count; $out.warnings.code; $out.errors.code
 ```
 
-预期：exit 0；`status = success`；`data.count = 0`；`warnings.code` 含 `LINK_SKIPPED`；`errors` 为空；`inputs[0]` 是绝对路径、正斜杠。
+预期：exit 0；`status = success`；`data.count = 0`；`warnings.code` 含 `LINK_SKIPPED`；`errors` 为空；`data.inputs[0]` 是绝对路径、正斜杠。
 
 创建文件符号链接需要开发者模式或管理员；失败就记“跳过（无法创建链接）”。
 
@@ -175,4 +187,4 @@ Remove-Item -LiteralPath $root -Recurse -Force
 | UNC | | | | |
 | 无读取权限 | | | | |
 
-执行后把实际值写进 `TESTING.md` §5，注明日期、Windows build、是否管理员、`LongPathsEnabled`；未执行的项保持“未测”。
+2026-12-05 的脚本结果已写进 `TESTING.md` §5.1，并注明 Windows build、是否管理员与 `LongPathsEnabled`。文件符号链接和 UNC 仍保持 `SKIP`，不是通过；有权限环境复跑后只回填这两项。`scripts\run-windows-checks.ps1` 生成同形英文表到 `target/windows-checks-result.md`（gitignored）。

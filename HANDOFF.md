@@ -97,12 +97,13 @@ image-bench/
 │   └── fuzz_targets/{detect_header,metadata}.rs
 ├── docs/SPEC_V0.1.md              # 唯一实现依据
 ├── docs/PARSER_AUDIT.md           # 审计 + Phase 2 核对
-├── docs/WINDOWS_CHECKS.md         # ★ Phase 5：Windows 路径 / 权限实测清单（待执行）
+├── docs/WINDOWS_CHECKS.md         # ★ Phase 5：Windows 路径 / 权限实测清单（已部分执行）
 ├── schema/envelope-v1.json        # 信封 schema
 ├── schema/identify-v1.json        # identify 的 data schema（Phase 5）
 ├── schema/meta-v1.json            # meta 的 data schema（Phase 5）
 ├── scripts/check-versions.mjs
 ├── scripts/make-fixtures.ps1      # ★ Phase 5：52 个夹具 + manifest
+├── scripts/run-windows-checks.ps1 # ★ Phase 5：Windows 路径 / ACL 自动检查
 ├── scripts/verify-fixtures.ps1    # ★ Phase 5：CLI 断言 + schema + 只读证明
 ├── scripts/verify-skill.ps1       # ★ Phase 5：五个 Skill 工作流 + schema + 只读证明
 ├── .github/workflows/{ci,audit,fuzz}.yml  # ci 含夹具 / Skill 验证
@@ -135,7 +136,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 - 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次；2026-12-05 起 CI 在合成夹具上跑 schema，真实输出不在 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 长路径 / UNC / junction 实际行为（实测步骤见 `docs/WINDOWS_CHECKS.md`，待执行）、release 构建。`FILE_CHANGED_DURING_READ` 的半自动真实并发黑盒用例已在 Windows 宿主实际命中；无权限用例也已在 Windows 实际命中 ACL 拒绝分支，并由 Linux CI 通过。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由 10 秒 run #2 和默认 300 秒 run #3 验证 dispatch 路径，定时事件无 `inputs` 时的兜底仍未实际发生。
+**未验证：** 文件符号链接与 UNC（当前会话权限不足，脚本记为 `SKIP`）；>260 路径仅有 `RECORD`，不是契约承诺；release 构建。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，`FILE_CHANGED_DURING_READ` 的半自动真实并发黑盒用例也已在 Windows 宿主实际命中。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由 10 秒 run #2 和默认 300 秒 run #3 验证 dispatch 路径，定时事件无 `inputs` 时的兜底仍未实际发生。
 
 ## 5. 环境与坑（沙箱）
 
@@ -197,12 +198,12 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 已完成（2026-12-05）：`make-fixtures` / `verify-fixtures` / `verify-skill` 并入 CI 的 `rust` job；run #21 中夹具 210/210、Skill 174/174，均 `Skips: 0`。
 - 已完成（2026-12-05）：新增半自动真实并发黑盒用例 `concurrent_modification_reports_inconsistent_with_warning`；Windows 已实际命中并观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
 - 已完成（2026-12-05）：CLI 的 limit 防御分支定案保留并注明（决策 21）；SPEC §6.2 措辞升 r3 修正（决策 22）。
-- 已完成（2026-12-05）：新增半自动无权限黑盒用例 `unreadable_input_reports_permission_denied_or_skips` 与 `docs/WINDOWS_CHECKS.md`（符号链接 / junction / 长路径 / UNC / ACL）；Windows 宿主已实际命中 ACL 拒绝分支并达到 123 passed，Linux CI run #25 达到 124 passed。Windows 路径清单尚未执行。
-- 待做：性能实测；按 `docs/WINDOWS_CHECKS.md` 执行 Windows 路径实测并回填 TESTING §5；补真实非 JPEG / RAW 语料。
+- 已完成（2026-12-05）：新增半自动无权限黑盒用例 `unreadable_input_reports_permission_denied_or_skips` 与 Windows 路径脚本；Windows 宿主已实际命中 ACL 拒绝分支并达到 123 passed，Linux CI run #25 达到 124 passed。Windows 路径脚本为 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL，结果见 TESTING §5.1。
+- 待做：性能实测；在具备符号链接与 SMB 权限的环境补测两个 `SKIP`；补真实非 JPEG / RAW 语料。
 
 ## 7. 已知问题 / 明确缺口
 
-- 加入属性测试后，run #16 当时为 Windows stable 121、Linux MSRV 122；加入并发用例后 run #21 为 Windows 122、Linux MSRV 123；无权限用例后 run #25 为 Windows 123、Linux MSRV 124。**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = "1.85"`、edition 2024，所以 1.80 / 1.83 都不成立）。PA-12 已修但只有合成 ORF/RW2 样本，真实 RAW 未测。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）；实测清单见 `docs/WINDOWS_CHECKS.md`，尚未执行。
+- 加入属性测试后，run #16 当时为 Windows stable 121、Linux MSRV 122；加入并发用例后 run #21 为 Windows 122、Linux MSRV 123；无权限用例后 run #25 为 Windows 123、Linux MSRV 124。**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = "1.85"`、edition 2024，所以 1.80 / 1.83 都不成立）。PA-12 已修但只有合成 ORF/RW2 样本，真实 RAW 未测。`is_reparse_point` 的 Windows 分支与 junction 已由脚本实际命中；长路径 ≤260 通过，>260 仅记录，文件符号链接与 UNC 因权限不足跳过。
 - 属性测试与两个 fuzz target 已加入（TESTING §2.9），沙箱各 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，且 CI 从空语料开始、每周只跑固定时长——「每周跑过」不等于「已证明」。真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；52 个合成夹具只覆盖最小结构。
 - `scripts/make-fixtures.ps1` / `verify-fixtures.ps1` / `verify-skill.ps1` 已在 Windows PowerShell 5.1 和 CI run #21 中执行通过（装 `jsonschema>=4`，要求 `Skips: 0`）；schema 校验仍内嵌在脚本里，不是独立步骤。
 - `FILE_CHANGED_DURING_READ` 判定已有单测，并新增半自动真实并发黑盒用例；Windows 已实际命中，Linux CI 计数通过。未命中时允许跳过；同秒内同大小改写检测不到（设计接受）。
