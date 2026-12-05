@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/firehuzi/image-bench/schema/meta-v1.json",
+  "title": "Image Bench meta data v1",
+  "description": "The `data` object of a `meta` envelope. Field and state semantics follow SPEC §9.2–§9.8 and bench-core::models::meta.",
+  "type": "object",
+  "required": ["inputs", "recursive", "truncated", "count", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recursive": { "type": "boolean" },
+    "truncated": { "type": "boolean" },
+    "count": { "type": "integer", "minimum": 0 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "path",
+        "format",
+        "mime",
+        "size_bytes",
+        "mtime",
+        "width",
+        "height",
+        "bit_depth",
+        "bit_depth_basis",
+        "has_alpha",
+        "animated",
+        "frame_count",
+        "damaged",
+        "consistent",
+        "metadata"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "format": { "type": ["string", "null"] },
+        "mime": { "type": ["string", "null"] },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "mtime": {
+          "type": ["string", "null"],
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "width": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "height": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "bit_depth": { "type": ["integer", "null"], "minimum": 0, "maximum": 65535 },
+        "bit_depth_basis": {
+          "enum": ["per_channel", "palette_index", "bits_per_pixel", "unknown"]
+        },
+        "has_alpha": { "type": ["boolean", "null"] },
+        "animated": { "type": ["boolean", "null"] },
+        "frame_count": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "damaged": { "type": "boolean" },
+        "consistent": { "type": "boolean" },
+        "metadata": { "$ref": "#/$defs/metadata" }
+      }
+    },
+
+    "metadata": {
+      "type": "object",
+      "required": ["supported"],
+      "additionalProperties": false,
+      "properties": {
+        "supported": { "type": "boolean" },
+        "reason": {
+          "enum": [
+            "not_an_image",
+            "format_metadata_not_implemented",
+            "header_damaged"
+          ]
+        },
+        "exif": { "$ref": "#/$defs/exif" },
+        "gps": { "$ref": "#/$defs/gps" },
+        "icc": { "$ref": "#/$defs/presence" },
+        "xmp": { "$ref": "#/$defs/presence" },
+        "iptc": { "$ref": "#/$defs/presence" },
+        "text": { "$ref": "#/$defs/text" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["supported"],
+            "properties": { "supported": { "const": false } }
+          },
+          "then": {
+            "required": ["reason"],
+            "properties": {
+              "exif": false,
+              "gps": false,
+              "icc": false,
+              "xmp": false,
+              "iptc": false,
+              "text": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["supported"],
+            "properties": { "supported": { "const": true } }
+          },
+          "then": {
+            "required": ["exif", "gps", "icc", "xmp", "iptc", "text"],
+            "properties": { "reason": false }
+          }
+        }
+      ]
+    },
+
+    "exif": {
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": ["parsed", "partial", "absent", "corrupt", "limit"],
+          "description": "`limit` is emitted only by the CLI fallback when the metadata budget is exhausted (HANDOFF §2 decision 17); SPEC §9.3 lists it for icc/xmp/iptc only."
+        },
+        "camera": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "make": { "type": "string" },
+            "model": { "type": "string" },
+            "lens": { "type": "string" }
+          }
+        },
+        "captured_at": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$"
+        },
+        "orientation": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "exposure": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "time": { "type": "string", "pattern": "^[0-9]+(/[0-9]+)?$" },
+            "f_number": { "type": "number" },
+            "iso": { "type": "integer", "minimum": 0 },
+            "focal_length_mm": { "type": "number" }
+          }
+        },
+        "software": { "type": "string" },
+        "pixel_dimensions": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+        },
+        "color_space": { "type": "string" }
+      }
+    },
+
+    "gps": {
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["parsed", "absent", "corrupt", "redacted"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "altitude_m": { "type": "number" }
+      }
+    },
+
+    "presence": {
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["present", "absent", "limit"] },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+
+    "text": {
+      "type": "object",
+      "required": ["state"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["parsed", "partial", "absent", "corrupt"] },
+        "entries": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}

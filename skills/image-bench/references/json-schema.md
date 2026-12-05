@@ -1,6 +1,6 @@
 # Image Bench JSON 结构（v1）
 
-`schema_version = 1`。本文件描述 CLI 实际输出的字段、类型与省略规则。机器可读的信封 schema 在仓库 `schema/envelope-v1.json`；item 级 schema 尚未提供，以本文件为准。
+`schema_version = 1`。本文件描述 CLI 实际输出的字段、类型与省略规则。机器可读的 schema 在仓库 `schema/`：信封 `envelope-v1.json`，`identify` 的 `data` 为 `identify-v1.json`，`meta` 的 `data` 为 `meta-v1.json`。三者不一致时以 schema 与实现为准，并回改本文件。
 
 ## 1. 信封
 

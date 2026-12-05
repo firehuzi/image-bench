@@ -11,7 +11,8 @@
 
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
-- **测试：Windows x64 105 passed、Linux 沙箱 106 passed**（差 1 个 `#[cfg(unix)]` 符号链接用例），`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **测试：Linux 沙箱 107 passed**（core 71、CLI 单元 11、CLI 黑盒 25；Phase 5 新增 PA-11 回归用例）；Windows 上一轮 105，本轮改动后待 CI 复跑（预期 106，差 1 个 `#[cfg(unix)]` 用例）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **Phase 5 已关闭三项：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）。
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 106 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
@@ -87,10 +88,12 @@ image-bench/
 │   └── examples/{identify-batch,inspect-metadata,detect-mislabelled,audit-formats,audit-privacy}.md
 ├── docs/SPEC_V0.1.md              # 唯一实现依据
 ├── docs/PARSER_AUDIT.md           # 审计 + Phase 2 核对
-├── schema/envelope-v1.json        # 信封 schema（已用它校验一次）
+├── schema/envelope-v1.json        # 信封 schema
+├── schema/identify-v1.json        # identify 的 data schema（Phase 5）
+├── schema/meta-v1.json            # meta 的 data schema（Phase 5）
 ├── scripts/check-versions.mjs
 ├── .github/workflows/ci.yml
-├── TESTING.md                     # ★ 测试记录（Windows 105 / Linux 106）
+├── TESTING.md                     # ★ 测试记录（Linux 沙箱 107；Windows 待复跑）
 ├── HANDOFF.md                     # 本文件
 └── README.md
 ```
@@ -108,8 +111,9 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 
 ## 4. 验证记录
 
-- **Linux 沙箱：** `cargo test --workspace` **106 passed / 0 failed**（core 70、CLI 单元 11、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。
-- **Windows x64 宿主机（cargo / rustc 1.100.1）：** `cargo test --workspace` **105 passed / 0 failed**（core 70、CLI 单元 11、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` exit 0。少 1 个是 `#[cfg(unix)]` 的符号链接用例。
+- **Linux 沙箱（Phase 5 改动后，Rust 1.75 临时副本）：** `cargo test --workspace` **107 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。副本另把 `rust-version` 降到 1.75 才能用该工具链。
+- **Windows x64 宿主机（cargo / rustc 1.100.1）：** 上一轮 `cargo test --workspace` **105 passed / 0 failed**（core 70、CLI 单元 11、CLI 黑盒 24）；Phase 5 改动后尚未在宿主机 / CI 复跑（预期 106）。
+- **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。未进 CI。
 - 宿主机 `--version` → `image-bench 0.1.0`，exit 0；`Cargo.lock` 已刷新，`serde_json 1.0.154`。原始日志 `target/host-acceptance.txt`（gitignored）。
 - 宿主机 cargo 第一次打印 2 条 manifest 警告（`authors` / `rust-version` 未继承）；给两个成员补 `*.workspace = true` 后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
 - **真实语料（Windows）：** `OneDrive/Pictures/已保存的图片` 356 张 JPEG。`identify` 355 项 + 1 个 OneDrive 瞬时 `IO_ERROR`（`partial`，exit 3）；`meta` 356/356 成功（exit 0）。EXIF parsed 169 / absent 187 / corrupt 0；GPS redacted 31 / absent 325，无坐标残留；ICC 16、XMP 49、IPTC 31；`damaged` 0、`consistent=false` 0、扩展名不符 0。产物哈希见 `TESTING.md` §2.2。
@@ -168,23 +172,23 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 **Phase 5 — QA：**
 
-- `scripts/make-fixtures`（PowerShell）、只读哈希证明、确定性（两次运行除 mtime/consistent 外逐字节相等）、并发修改、属性测试、两个 fuzz target、性能实测。
-- 补 item JSON Schema，或用代码生成后校验。
-- 修 PA-11（改前确认 headers 的 14 个测试仍过）；处理或删除 PA-3 的 `max_bmff_depth`。
-- 补测 `FILE_CHANGED_DURING_READ` 与元数据预算兜底路径。
+- 已完成：item JSON Schema（`schema/identify-v1.json`、`schema/meta-v1.json`，用真实输出手工校验一次）。
+- 已完成：修 PA-11（headers 原 14 个测试仍过，另加 1 个回归用例）；删除 PA-3 的 `max_bmff_depth`。
+- 待做：`scripts/make-fixtures`（PowerShell）、只读哈希证明、确定性（两次运行除 mtime/consistent 外逐字节相等）、并发修改、属性测试、两个 fuzz target、性能实测。
+- 待做：补测 `FILE_CHANGED_DURING_READ` 与元数据预算兜底路径；把 schema 校验接进 CI 或脚本。
 
 ## 7. 已知问题 / 明确缺口
 
-- Windows x64 与 stable 1.100.1 已构建并跑通 105 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 跑出 106 passed。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
+- Windows x64 与 stable 1.100.1 已构建并跑通 105 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 当时跑出 106 passed（Phase 5 改动后待复跑，预期 107）。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
 - 无 fuzz / 属性测试；真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；「未 panic」仍仅为静态与现有用例结论。
 - `FILE_CHANGED_DURING_READ` 实现存在但无自动测试。
 - 无权限输入未测（沙箱高权限）。
-- PA-11 未修、PA-3 未清；`metadata::scan` 的 limit 兜底路径未测。
-- `schema/` 只有信封 schema，item schema 缺。
+- `metadata::scan` 的 limit 兜底路径未测。
+- item schema 已补，但校验只在本地手工跑过一次，尚未进 CI 或脚本。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档尚未在宿主机按真实 CLI 输出逐例执行；`verify-skill.ps1` 与 Skill ZIP 未做。
 - SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。
-- `cargo-audit` 未安装；未打 release。CI 当前只在 Windows 跑 `rust`，Linux 的 `#[cfg(unix)]` 用例未进入 CI；`cargo test` 尚未加 `--locked`。
+- `cargo-audit` 未安装；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
 
 **任何未测试能力不得写成通过。**
 

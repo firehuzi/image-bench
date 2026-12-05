@@ -11,8 +11,8 @@
 ## 2. 结果
 
 ```text
-Linux 沙箱（Rust 1.75，临时副本）: 106 passed; 0 failed
-Windows x64（Rust 1.100.1，仓库声明依赖）: 105 passed; 0 failed
+Linux 沙箱（Rust 1.75，临时副本，Phase 5 改动后）: 107 passed; 0 failed
+Windows x64（Rust 1.100.1）: 105 passed; 0 failed（Phase 5 改动后待复跑，预期 106）
 ```
 
 分布：
@@ -21,7 +21,7 @@ Windows x64（Rust 1.100.1，仓库声明依赖）: 105 passed; 0 failed
 | --- | ---: | --- |
 | core `reader::bounded` | 8 | 精确读取、越界、总预算、单次上限、硬上限钳制、前缀跨块 |
 | core `detection::magic` | 9 | 固定签名、CR2 优先于 TIFF、WebP RIFF、ISO BMFF 品牌、SVG 启发式、空 / 随机 / 前缀不完整 |
-| core `headers` | 14 | PNG IHDR/tRNS/acTL/上限、JPEG SOF、GIF 帧与透明、WebP VP8L、TIFF IFD、BMP、ICO、AVIF ispe、PSD、SVG 空头 |
+| core `headers` | 15 | PNG IHDR/tRNS/acTL/上限、JPEG SOF、GIF 帧与透明、WebP VP8L、TIFF IFD、TIFF 条目超限（PA-11 回归）、BMP、ICO、AVIF ispe、PSD、SVG 空头 |
 | core `errors` | 1 | 错误码与显示 |
 | core `metadata::exif` | 13 | 常用字段与 GPS、大小端、缺失字段省略、坏头 / 截断 IFD、自指 Exif 指针、条目上限、类型错误、分母为零、日期归一化、GPS 指针越界 |
 | core `metadata::gps` | 6 | 北纬东经为正、南纬西经为负、海拔负值、缺半球参考不猜、分秒越界、空段 absent |
@@ -32,7 +32,9 @@ Windows x64（Rust 1.100.1，仓库声明依赖）: 105 passed; 0 failed
 | CLI 单元 | 11 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义 |
 | CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
 
-core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35（Windows）；总计 **Linux 106、Windows 105**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 71；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35（Windows）；总计 **Linux 107**；Windows Phase 5 改动后预期 **106**，尚未复跑。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+
+PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
 ### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
 
@@ -74,6 +76,13 @@ core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35�
 - [CI run #3](https://github.com/firehuzi/image-bench/actions/runs/47474323568)：`rust`、`msrv`、`versions` 三个 job 全绿
 - `msrv`（`ubuntu-latest`，Rust 1.85.0）：`cargo test --workspace --locked`，11 + 25 + 70 = **106 passed**；`#[cfg(unix)]` 用例已进入 CI。
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
+
+### 2.4 item schema 校验（2026-12-05，本地手工）
+
+- `schema/identify-v1.json`、`schema/meta-v1.json`（Draft 2020-12）用 `jsonschema` 4.26 校验通过。
+- 输入是 `target/identify.json`（`data.count = 355`，含 1 个 `IO_ERROR` 的 partial 信封）与 `target/meta.json`（`data.count = 356`）；信封按 `schema/envelope-v1.json`、`data` 按对应 item schema 分别校验。
+- 反例：给 identify item 加未知字段、把 meta item 的 `supported` 改成 `false` 同时保留段对象，两者都被拒绝，说明 schema 不是空壳。
+- **未进 CI**：仓库里没有提交样例输出，CI 也没有跑 CLI 后再校验的步骤。
 
 ## 3. Phase 3 黑盒覆盖
 
@@ -127,8 +136,7 @@ core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35�
 - 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
 - 未跑 `cargo audit`（宿主机未安装 `cargo-audit`）；`serde_json 1.0.154` 已进入锁文件，发行前必须审计。
 - `metadata::scan` 在预算耗尽时返回 `Err(METADATA_LIMIT_REACHED)`；CLI 的降级输出（`exif.state = limit`、其它段 `absent`）有一条未测试的兜底路径。
-- `schema/` 只有信封 schema；item schema 未写、未校验。
-- PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；此行为未写入 schema。
+- item schema 已写（§2.4），但只在本地手工校验过一次，未进 CI / 脚本。
+- PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
-- PA-11（TIFF 头部解析器超限时 `next` 偏移）仍未修；PA-3（`max_bmff_depth` 未使用）仍在。
 - 未构建 release、未做静态 CRT 检查、未发布。

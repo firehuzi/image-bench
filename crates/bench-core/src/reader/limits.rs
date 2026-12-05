@@ -36,9 +36,10 @@ pub struct Limits {
     pub max_webp_chunks: usize,
     /// Maximum ISO BMFF boxes inspected.
     pub max_bmff_boxes: usize,
-    /// Maximum ISO BMFF box nesting depth.
-    pub max_bmff_depth: usize,
     /// Maximum prefix read for ISO BMFF parsing.
+    ///
+    /// ISO BMFF nesting is a fixed three-level walk (`meta` → `iprp` → `ipco`)
+    /// with no recursion, so there is deliberately no depth limit here (PA-3).
     pub max_bmff_prefix: usize,
 }
 
@@ -63,7 +64,6 @@ impl Limits {
             max_gif_blocks: self.max_gif_blocks.min(MAX_GIF_BLOCKS),
             max_webp_chunks: self.max_webp_chunks.min(MAX_WEBP_CHUNKS),
             max_bmff_boxes: self.max_bmff_boxes.min(MAX_BMFF_BOXES),
-            max_bmff_depth: self.max_bmff_depth.min(MAX_BMFF_DEPTH),
             max_bmff_prefix: self.max_bmff_prefix.min(MAX_BMFF_PREFIX),
         }
     }
@@ -87,7 +87,6 @@ impl Default for Limits {
             max_gif_blocks: 65536,
             max_webp_chunks: 1024,
             max_bmff_boxes: 1000,
-            max_bmff_depth: 8,
             max_bmff_prefix: 2 * 1024 * 1024,
         }
     }
@@ -110,6 +109,5 @@ pub mod hard {
     pub const MAX_GIF_BLOCKS: usize = 100_000;
     pub const MAX_WEBP_CHUNKS: usize = 4096;
     pub const MAX_BMFF_BOXES: usize = 4096;
-    pub const MAX_BMFF_DEPTH: usize = 16;
     pub const MAX_BMFF_PREFIX: usize = 2 * 1024 * 1024;
 }

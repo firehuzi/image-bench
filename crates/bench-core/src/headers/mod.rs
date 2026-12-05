@@ -237,6 +237,29 @@ mod tests {
         out
     }
 
+    /// IFD0 claims three entries but a test limit of two stops the reader.
+    /// The bytes where entry three starts would decode as `0xFFFF_FFFF` if read
+    /// as the `next` pointer from `cap * 12` (PA-11).
+    fn tiff_truncated_ifd_bytes() -> Vec<u8> {
+        let mut out = b"II*\x00".to_vec();
+        out.extend_from_slice(&8u32.to_le_bytes());
+        out.extend_from_slice(&3u16.to_le_bytes());
+        out.extend_from_slice(&256u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&257u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&0xFFFFu16.to_le_bytes());
+        out.extend_from_slice(&0xFFFFu16.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out
+    }
+
     fn bmp_bytes() -> Vec<u8> {
         let mut out = vec![0u8; 54];
         out[0] = b'B';
@@ -377,6 +400,24 @@ mod tests {
         assert_eq!(result.info.width, Some(2));
         assert_eq!(result.info.height, Some(1));
         assert_eq!(result.info.frame_count, Some(1));
+        assert!(!result.damaged);
+    }
+
+    #[test]
+    fn tiff_truncated_ifd_stops_instead_of_reading_next_from_entry_bytes() {
+        let limits = Limits {
+            max_ifd_entries: 2,
+            ..Limits::default()
+        };
+        let mut bounded =
+            BoundedReader::from_bytes(tiff_truncated_ifd_bytes(), limits).expect("reader");
+        let result = parse_header(Format::Tiff, &mut bounded).expect("header");
+        assert!(result.limit_hit);
+        assert_eq!(result.info.frame_count, None);
+        assert_eq!(result.info.width, Some(2));
+        assert_eq!(result.info.height, Some(1));
+        // Reading `next` at `cap * 12` would follow 0xFFFF_FFFF and mark the
+        // file damaged; a truncated IFD is a limit, not damage.
         assert!(!result.damaged);
     }
 

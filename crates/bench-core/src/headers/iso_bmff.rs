@@ -25,6 +25,9 @@ pub fn parse(prefix: &[u8], max_boxes: usize) -> HeaderResult {
     }
 }
 
+// Nesting is a fixed three-level walk (meta → iprp → ipco) rather than a
+// recursive descent, so the box count budget is the only limit needed; there
+// is no depth limit (PA-3).
 fn find_meta_ispe(
     data: &[u8],
     budget: &mut usize,

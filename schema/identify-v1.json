@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/firehuzi/image-bench/schema/identify-v1.json",
+  "title": "Image Bench identify data v1",
+  "description": "The `data` object of an `identify` envelope. Item shape follows SPEC §8.4 and bench-core::models::identify.",
+  "type": "object",
+  "required": ["inputs", "recursive", "truncated", "count", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "recursive": { "type": "boolean" },
+    "truncated": { "type": "boolean" },
+    "count": { "type": "integer", "minimum": 0 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": [
+        "path",
+        "declared_extension",
+        "detected_format",
+        "mime",
+        "is_image",
+        "confidence",
+        "extension_matches",
+        "size_bytes",
+        "width",
+        "height",
+        "damaged",
+        "consistent"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string" },
+        "declared_extension": { "type": ["string", "null"] },
+        "detected_format": { "type": ["string", "null"] },
+        "mime": { "type": ["string", "null"] },
+        "is_image": { "type": "boolean" },
+        "confidence": { "enum": ["certain", "heuristic", "none"] },
+        "extension_matches": { "type": ["boolean", "null"] },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "width": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "height": { "type": ["integer", "null"], "minimum": 0, "maximum": 4294967295 },
+        "damaged": { "type": "boolean" },
+        "consistent": { "type": "boolean" }
+      }
+    }
+  }
+}

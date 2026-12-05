@@ -214,8 +214,15 @@ fn read_ifd<R: Read + Seek>(
         reader.u16_be_at(offset)?
     };
     let count = count_u16 as usize;
+    let truncated = count > max_entries;
     let cap = count.min(max_entries);
-    let needed = (cap as u64).saturating_mul(12).saturating_add(4);
+    // PA-11: when the entry count exceeds the cap, the real `next` pointer sits
+    // after `count * 12` bytes, not `cap * 12`. Reading at `cap * 12` would pick
+    // up the middle of an entry. A truncated IFD is reported as a limit hit and
+    // the chain stops here instead of following a bogus offset.
+    let needed = (cap as u64)
+        .saturating_mul(12)
+        .saturating_add(if truncated { 0 } else { 4 });
     let start = offset.saturating_add(2);
     if start.saturating_add(needed) > file_len {
         return Ok((None, false));
@@ -253,18 +260,22 @@ fn read_ifd<R: Read + Seek>(
         });
     }
 
-    let next_start = cap * 12;
-    let next = if little {
-        le_u32(&raw[next_start..next_start + 4])
+    let next = if truncated {
+        0
     } else {
-        be_u32(&raw[next_start..next_start + 4])
+        let next_start = cap * 12;
+        if little {
+            le_u32(&raw[next_start..next_start + 4])
+        } else {
+            be_u32(&raw[next_start..next_start + 4])
+        }
     };
 
     Ok((
         Some(Ifd {
             entries,
             next,
-            limit_hit: count > max_entries,
+            limit_hit: truncated,
         }),
         false,
     ))
