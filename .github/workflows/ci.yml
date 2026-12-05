@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo test
+        run: cargo test --workspace
+      - name: core must not depend on clap
+        shell: pwsh
+        run: |
+          $tree = cargo tree -p image-bench-core --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hits = $tree | Select-String -Pattern '^clap v'
+          if ($hits) {
+            $hits | Write-Output
+            Write-Error 'clap appears in the image-bench-core dependency tree'
+            exit 1
+          }
+          Write-Output 'no clap in the image-bench-core dependency tree'
+      - name: CLI must not depend on an image decoder or UI toolkit
+        shell: pwsh
+        run: |
+          $tree = cargo tree -p image-bench-cli --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $hits = $tree | Select-String -Pattern '^(image|tauri) v'
+          if ($hits) {
+            $hits | Write-Output
+            Write-Error 'an image decoder or UI toolkit appears in the image-bench-cli dependency tree'
+            exit 1
+          }
+          Write-Output 'no image decoder or UI toolkit in the image-bench-cli dependency tree'
+
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/check-versions.mjs

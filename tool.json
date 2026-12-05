@@ -1,0 +1,15 @@
+{
+  "id": "image-bench",
+  "name": "Image Bench",
+  "family": "Micro Tools Lab",
+  "forms": ["cli", "agent-skill"],
+  "version": "0.1.0",
+  "status": "in-development",
+  "promise": "按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。",
+  "entry": {
+    "cli": "image-bench"
+  },
+  "repo": "https://github.com/firehuzi/image-bench",
+  "license": "MIT",
+  "privacy": "本地处理；不上传图片与元数据；不写任何文件；不解析 MakerNotes；stderr 不输出坐标。"
+}

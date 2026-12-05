@@ -1,0 +1,122 @@
+# Image Bench — Testing
+
+## 1. 环境
+
+- Phase 1 / 2（2026-12-05）：Linux 沙箱，Rust 1.75.0（Ubuntu jammy 包解包到 `/tmp`），cargo 1.75。副本把 `thiserror` 钉 `2.0.0`（2.0.21 的 `thiserror-impl` 需要 1.77 才稳定的 API）。
+- Phase 3（2026-12-05）：同一沙箱与工具链，副本 `/tmp/bench-p3` 另把 `clap` 钉 `4.4.18`、`serde` 钉 `1.0.197`、`serde_json` 钉 `1.0.114`，仅为 1.75 可编译。**仓库声明不变**：`thiserror = "2"`、`clap = "4"`、`serde = "1"`、`serde_json = "1"`。
+- **宿主机验收（2026-12-05）：** Windows 11 x64，cargo 1.100.1、rustc 1.100.1。`Cargo.lock` 已刷新，`serde_json = 1.0.154`（同时加入 itoa 1.0.19、memchr 2.8.3、zmij 1.0.23）。原始日志 `target/host-acceptance.txt`（gitignored）。
+- 沙箱三轮与宿主机两轮均在 `RUSTFLAGS="-D warnings"` 下跑过，**无 rustc warning**。宿主第一次运行有 2 条 manifest 警告（`workspace.package.authors` / `rust-version` 未被成员继承）；给两个成员补继承后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
+- 未在 MSRV 1.80 上运行；真实图片语料仍未跑。
+
+## 2. 结果
+
+```text
+Linux 沙箱（Rust 1.75，临时副本）: 106 passed; 0 failed
+Windows x64（Rust 1.100.1，仓库声明依赖）: 105 passed; 0 failed
+```
+
+分布：
+
+| 层 / 模块 | 数量 | 覆盖 |
+| --- | ---: | --- |
+| core `reader::bounded` | 8 | 精确读取、越界、总预算、单次上限、硬上限钳制、前缀跨块 |
+| core `detection::magic` | 9 | 固定签名、CR2 优先于 TIFF、WebP RIFF、ISO BMFF 品牌、SVG 启发式、空 / 随机 / 前缀不完整 |
+| core `headers` | 14 | PNG IHDR/tRNS/acTL/上限、JPEG SOF、GIF 帧与透明、WebP VP8L、TIFF IFD、BMP、ICO、AVIF ispe、PSD、SVG 空头 |
+| core `errors` | 1 | 错误码与显示 |
+| core `metadata::exif` | 13 | 常用字段与 GPS、大小端、缺失字段省略、坏头 / 截断 IFD、自指 Exif 指针、条目上限、类型错误、分母为零、日期归一化、GPS 指针越界 |
+| core `metadata::gps` | 6 | 北纬东经为正、南纬西经为负、海拔负值、缺半球参考不猜、分秒越界、空段 absent |
+| core `metadata::png_text` | 6 | tEXt / iTXt、XMP 关键字视为存在性、压缩 iTXt 跳过并 partial、条目上限、chunk 长度越界、畸形文本 |
+| core `metadata::container_metadata` | 4 | JPEG APP1 / APP2 / APP13 定位、截断段、GIF 注释、WebP EXIF / ICCP / XMP |
+| core `metadata::mod` | 3 | 无元数据格式的 reason 与无警告、警告码去重、JPEG 容器与 EXIF 组合 |
+| core `models` | 6 | 信封字段形状、usage error、未知项 null 字段、EXIF 省略语义、metadata.supported=false、text 对象 |
+| CLI 单元 | 11 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义 |
+| CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
+
+core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35（Windows）；总计 **Linux 106、Windows 105**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+
+### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
+
+- `cargo test --workspace`：exit 0，**105 passed / 0 failed**（core 70、CLI 单元 11、CLI 黑盒 24）。
+- `RUSTFLAGS="-D warnings" cargo test --workspace`：exit 0，无 rustc warning。第一次运行有 2 条 manifest 警告：
+  - `workspace.package.authors` 未被任何成员继承；
+  - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
+  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。**复跑结果：警告消失，仍为 105 passed / exit 0**（`target/host-acceptance-rerun.txt`）。
+- `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
+- `cargo audit`：`cargo-audit` 未安装，跳过；发行前必须补跑。
+- 真实照片的 `identify` / `meta` 已跑，见 §2.2。
+
+### 2.2 真实语料验收（2026-12-05）
+
+**语料：** `C:/Users/xheih/OneDrive/Pictures/已保存的图片`，递归，356 个 JPEG，大小 5,184–707,476 B。
+
+- `identify`：`status = partial`，exit 3；355 个成功项，1 个 `IO_ERROR`。
+  - 失败文件 `WeChatImage635789455347106095.jpg`，错误 `云操作不成功。 (os error 389)`，发生在 OneDrive 按需物化期间，是瞬时读取失败。
+  - 同一文件在随后的 `meta` 运行中成功读取（JPEG、92,565 B、`damaged = false`、`consistent = true`、EXIF `parsed`、GPS `absent`），说明文件级错误与 `partial` 语义在真实数据上成立。
+- `meta`：`status = success`，exit 0，356/356 成功，`errors = []`、`warnings = []`。
+- 格式：356 全部 `jpeg`、`confidence = certain`；`extension_matches = false` 0 个；`damaged = true` 0 个；`consistent = false` 0 个；`truncated = false`；`width/height` 均非 null。
+- 基础字段：`bit_depth = 8`、`bit_depth_basis = per_channel`、`has_alpha = false`、`animated = false`、`frame_count = 1`，356 个全部一致。
+- EXIF：`parsed = 169`、`absent = 187`、`corrupt = 0`。
+- GPS（`--redact gps`）：`redacted = 31`、`absent = 325`；输出中 `latitude` / `longitude` 键 0 个。
+- 存在性：`icc present = 16`、`xmp present = 49`、`iptc present = 31`；`text state = absent` 356 个；`metadata.supported = false` 0 个。
+- 产物与哈希：
+  - `target/identify.json`（110,349 B）`f1a89205ad910ac024d7760eb1e258d6cb78026b83e24b4df43dece19fc63edd`
+  - `target/meta.json`（205,279 B）`26dbfb7ad023c1298f7502a25b8d606044ef0578067d3185a6ad01f3b1ff5f52`
+- **局限：** 语料只有 JPEG，未覆盖 PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW；没有损坏或头部截断的真实样本；没有扩展名造假；没有无元数据格式；`LINK_SKIPPED = 0`，Windows 重解析点 / junction 分支仍未被真实触发；未做并发修改与 `FILE_CHANGED_DURING_READ` 实测。
+
+## 3. Phase 3 黑盒覆盖
+
+每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。
+
+- `--version` / `--help`：文本、退出码 0、stderr 为空。
+- 无命令、未知参数：JSON 信封 `INVALID_ARGUMENT`、退出码 1；未知参数时 `command` 仍为 `identify`。
+- 无命令而 `--format table`：stdout 为空、stderr 有错误、退出码 1。
+- `.jpg` 实为 PNG：`detected_format = png`、`extension_matches = false`、尺寸正确、`consistent = true`、stderr 为空。
+- 空文件与普通文本：`detected_format = null`、`confidence = none`、成功。
+- 4 字节 PNG 前缀：`DECODE_FAILED`、`data = null`、退出码 2。
+- 仅签名 PNG：`damaged = true`、`HEADER_PARSE_FAILED`、退出码 0、stderr 为空。
+- BMP `meta`：`format_metadata_not_implemented`、无警告。
+- 未知文件 `meta`：`not_an_image`、无警告。
+- JPEG EXIF：`exif.state = parsed`、`camera.make` 读出；`bit_depth = 8`、`bit_depth_basis = per_channel`。
+- 损坏 EXIF：基础尺寸仍返回、`exif.state = corrupt`、`METADATA_PARSE_FAILED`。
+- TIFF GPS：十进制度与经纬度读出；`--redact gps` 后 `state = redacted` 且无坐标键。
+- table + `--redact gps`：stdout 含 `redacted`，不含坐标。
+- `--max-files 2`：排序后保留 `a.png`、`b.png`，`truncated = true`、`SCAN_TRUNCATED`。
+- `--max-depth 1`：更深目录被截断，`truncated = true`。
+- 重复输入：`count = 2`，两个 `inputs` 条目。
+- 一个输入缺失：`partial`、退出码 3、好的项照常返回。
+- 目录默认不递归；`--recursive` 后包含子目录文件。
+- 符号链接（`cfg(unix)`）：跳过并记 `LINK_SKIPPED`。
+- 300 MiB 逻辑大小文件：`FILE_TOO_LARGE`、退出码 2。
+- PNG `tEXt`：`text.state = parsed`、`entries.Software` 读出。
+- 空目录：`success`、`count = 0`。
+- 相对输入：输出为绝对路径、正斜杠。
+
+以上 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除，实际执行 24 个。
+
+信封另外用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（一次手工运行，未纳入 CI）。
+
+## 4. 手工冒烟（Linux 沙箱，未自动化）
+
+- `image-bench --version` → `image-bench 0.1.0`，exit 0。
+- `meta` 作用于仅签名的 PNG：`metadata.supported = false`、`reason = header_damaged`，基础字段仍在，`HEADER_PARSE_FAILED`，exit 0。
+- table 模式：警告写 stderr、表格写 stdout；`--quiet` 后 stderr 为空、表格仍在。
+- `--max-depth 1`：根目录与第一层子目录文件进入，第二层被截断，`SCAN_TRUNCATED`。
+- 300 MiB 稀疏文件：`FILE_TOO_LARGE`，exit 2。
+- 一个好文件 + 一个截断前缀：`partial`，exit 3。
+- GPS TIFF：`latitude = 31.2304`、`longitude ≈ 121.4737`；`--redact gps` 后无坐标。
+
+## 5. 未覆盖 / 已知缺口
+
+- Windows x64 已构建并跑通 105 个测试（Rust 1.100.1）；但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- **MSRV 1.80 未验证**；宿主机用的是 stable 1.100.1。成员继承修复后，cargo 会实际执行 `rust-version = "1.80"`，但尚未在 1.80 工具链上跑过。
+- 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。夹具仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体未覆盖。
+- `FILE_CHANGED_DURING_READ` 已实现但无自动化用例（需要读取期间并发修改，结果不稳定）。
+- 无权限输入未测（沙箱以高权限运行）。
+- 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
+- 未跑 `cargo audit`（宿主机未安装 `cargo-audit`）；`serde_json 1.0.154` 已进入锁文件，发行前必须审计。
+- `metadata::scan` 在预算耗尽时返回 `Err(METADATA_LIMIT_REACHED)`；CLI 的降级输出（`exif.state = limit`、其它段 `absent`）有一条未测试的兜底路径。
+- `schema/` 只有信封 schema；item schema 未写、未校验。
+- PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；此行为未写入 schema。
+- `--max-files` 截断警告为全局、无 `path`。
+- PA-11（TIFF 头部解析器超限时 `next` 偏移）仍未修；PA-3（`max_bmff_depth` 未使用）仍在。
+- 未构建 release、未做静态 CRT 检查、未发布。

@@ -1,0 +1,37 @@
+# Image Bench
+
+Image Bench 是 Micro Tools Lab（刃研社旗下）的图片文件检测与元数据读取工具，Image Viewer 的姊妹工具。
+
+**承诺：** 按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。
+
+**状态：** Phase 4（2026-12-05）。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪。测试：Windows x64（Rust 1.100.1）105 个通过，Linux 沙箱 106 个通过（差 1 个 `#[cfg(unix)]` 符号链接用例）。**MSRV 1.80 与 fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+
+## 命令
+
+```bash
+image-bench identify ./images --recursive
+image-bench meta ./photos --recursive
+image-bench meta ./photo.jpg --redact gps --format table
+```
+
+完整契约见 [docs/SPEC_V0.1.md](docs/SPEC_V0.1.md)。
+
+## 范围
+
+V0.1 只做真实格式识别与常用元数据读取，不做转换、编辑、缩略图、缓存或写文件。`strip` 与 `favicon` 计划在 V0.2。
+
+## 开发
+
+- Rust stable，Windows x64。
+- `cargo test --workspace`
+- `node scripts/check-versions.mjs`
+
+规格是唯一实现依据：`docs/SPEC_V0.1.md`。
+
+## 隐私
+
+本地处理；不上传图片或元数据；不写任何文件（stdout / stderr 除外）；stderr 不输出 GPS 坐标。
+
+## License
+
+MIT，Copyright (c) 2026 刃研社。
