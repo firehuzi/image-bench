@@ -92,6 +92,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - [CI run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237)：属性测试 + fuzz target 提交后，`rust`、`msrv`、`versions` 全绿
   - `rust`（`windows-latest`）：18 + 24 + 73 + 6 = **121 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 + 6 = **122 passed**
+- [CI run #19](https://github.com/firehuzi/image-bench/actions/runs/47494549081)：加入 fuzz workflow 修复后，常规 `rust`、`msrv`、`versions` 全绿。
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -176,6 +177,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 结论边界：这是短时定向 fuzz，不是持续运行；「20 万次无 crash」不等于「已证明」。
 
 **常态运行（每周 CI，2026-12-05）：** `.github/workflows/fuzz.yml`，每周一 `03:37 UTC` 定时 + `workflow_dispatch` 手动触发（`max_total_time` 输入可调每 target 秒数，默认 300）。`ubuntu-latest` + nightly + `cargo-fuzz 0.12.0`，依次跑 `detect_header`、`metadata`；失败时把 `fuzz/artifacts/` 作为 `fuzz-artifacts` 上传后 job 失败。它**不阻塞 push/PR**（与 `audit.yml` 同一定位），失败通知走 GitHub 的计划工作流失败提醒，不另开 issue。CI 种子语料从空开始（`fuzz/corpus` 未提交），因此每周覆盖取决于 libFuzzer 自生成输入，不等同于本地带 `target/fixtures` 种子的运行。**边界：每周限时运行仍是短时 fuzz，只是换成由 CI 定时跑；不构成持续 fuzz，也不改变「未证明不 panic」的结论。**
+
+**手动 dispatch 验证（2026-12-05）：** 第一轮在安装阶段失败，原因是 `cargo-fuzz 0.12.0` 被 nightly 编译，其旧依赖 `rustix 0.36.5` 与当前 nightly 不兼容；workflow 改为 `cargo +stable install cargo-fuzz --version 0.12.0 --locked`。[run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 成功：两个 target 各以 `max_total_time=10` 运行，`detect_header` 733,224 runs、`metadata` 607,540 runs，各约 11 秒、无 crash。该短跑证明 workflow 可执行，不替代每周默认 300 秒或持续 fuzz。
 
 ## 3. Phase 3 黑盒覆盖
 

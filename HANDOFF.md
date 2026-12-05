@@ -18,7 +18,7 @@
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）。属性测试在 Windows/Linux 分别为 121/122；两个 fuzz target 已在 Linux 沙箱各跑 20 万次无 crash，并接入每周限时 CI job（`fuzz.yml`，不阻塞 push/PR）；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237) 的 `rust`、`msrv`、`versions` 三个 job 均成功；独立 Dependency audit workflow 手动 run #1 也成功。新增的每周 Fuzz workflow（`fuzz.yml`）尚未首次运行，需手动 dispatch 或等下周一确认。未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #19](https://github.com/firehuzi/image-bench/actions/runs/47494549081) 的 `rust`、`msrv`、`versions` 三个 job 均成功；独立 Dependency audit workflow 手动 run #1 成功；Fuzz workflow 手动 run #2 成功（两 target 各 10 秒）。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_PROPERTY_FUZZ.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
@@ -131,7 +131,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 - 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次，未进 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、release 构建。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已有 Linux 沙箱短时运行，并接入每周限时 CI job（`fuzz.yml`），第一次计划运行尚未发生。
+**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、release 构建。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由手动 10 秒 dispatch 验证 workflow，每周 300 秒的计划运行仍未发生。
 
 ## 5. 环境与坑（沙箱）
 
@@ -189,7 +189,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 已完成：修 PA-12（ORF/RW2 magic），新增 2 个 core 单测；`scripts/make-fixtures.ps1` 与 `scripts/verify-fixtures.ps1` 已落盘，覆盖只读哈希、确定性（两次运行逐字节相等）、schema 校验。
 - **已完成（宿主机 / CI）：** 两份 PowerShell 脚本运行通过；属性测试加入后 Windows 121、Linux MSRV 122（§TESTING 2.9）。
 - 已完成：属性测试（`crates/bench-core/tests/properties.rs`）与两个 fuzz target（`fuzz/`），沙箱两目标各 20 万次无 crash。
-- 已完成（2026-12-05）：fuzz 常态运行定为每周限时 CI job，新增 `.github/workflows/fuzz.yml`（周一 `03:37 UTC` + `workflow_dispatch`，每 target 默认 300 秒，失败上传 `fuzz/artifacts`）；首次运行需一次手动 `workflow_dispatch` 或等下周一确认。
+- 已完成（2026-12-05）：fuzz 常态运行定为每周限时 CI job，新增 `.github/workflows/fuzz.yml`（周一 `03:37 UTC` + `workflow_dispatch`，每 target 默认 300 秒，失败上传 `fuzz/artifacts`）；手动 10 秒 run #2 已通过。
 - 待做：真实并发修改用例、性能实测；决定 CLI 的 limit 防御分支是否收敛。
 
 ## 7. 已知问题 / 明确缺口

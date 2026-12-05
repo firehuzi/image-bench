@@ -5,7 +5,7 @@
 **规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
 **状态：** Phase 0–4 完成；Phase 5 进行中（属性测试已由 Windows/Linux MSRV CI 验证，两个 fuzz target 已在 Linux 沙箱跑通）；Phase 6（发布）未开始。
-**功能提交：** `70e0f25`；CI run #16 三个 job 全绿。
+**功能提交：** `70e0f25`；CI run #16 三个 job 全绿；fuzz workflow 手动 run #2 成功。
 **取代：** `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md`。长期状态仍以 `HANDOFF.md` 为准。
 
 > 新会话先读 `HANDOFF.md`、`docs/SPEC_V0.1.md`、`TESTING.md`（§2.6–§2.9）、`docs/PARSER_AUDIT.md`（PA-12 / §9），再读本文件。
@@ -116,7 +116,7 @@ Linux MSRV（Rust 1.85）: 122 passed；CI run #16 已复核
 **审计（宿主机）**
 
 - `cargo-audit 0.23.0`，1,617 条公告，32 依赖，0 vulnerabilities / 0 warnings；`-D warnings` 0；日志 `target/cargo-audit.log`。
-- CI：[run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)、[run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)、[run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)、[run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237) 常规三 job 全绿；[audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979) 成功。
+- CI：[run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)、[run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)、[run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)、[run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237)、[run #19](https://github.com/firehuzi/image-bench/actions/runs/47494549081) 常规三 job 全绿；[audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979) 与 [fuzz run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 成功。
 
 **真实语料（Phase 4 末，Windows）**
 
@@ -127,7 +127,7 @@ Linux MSRV（Rust 1.85）: 122 passed；CI run #16 已复核
 - **属性测试已提交并上 CI**：Windows 121 / Linux MSRV 122；fuzz 仍只有 Linux 沙箱短时运行。
 - `fuzz/Cargo.lock` 已随功能提交进入版本库，`cargo metadata --locked` 可在 Windows 宿主机解析。
 - 夹具 / Skill 的 PowerShell 验证只在 Windows 宿主机手工跑，未进 CI；schema 校验也在这两个脚本内。
-- fuzz 只在 Linux 沙箱用 `RUSTC_BOOTSTRAP=1` 短跑；没有 nightly、没有持续 fuzz、没有 CI job。
+- fuzz 已在 Linux 沙箱和每周 CI workflow 手动 10 秒 dispatch 中短跑；没有持续 fuzz，也没有已发生的每周 300 秒计划运行。
 - 真实语料仅 JPEG；其它格式、损坏 / 截断 / 扩展名造假只用合成夹具。
 - 真实并发修改、无权限输入、junction / 长路径 / UNC 实测未做（夹具里的长路径约 240 字符，只覆盖 `< MAX_PATH`）。
 - CLI 的 limit 兜底从 core 不可达（防御性代码）；是否收敛未定。
@@ -138,7 +138,7 @@ Linux MSRV（Rust 1.85）: 122 passed；CI run #16 已复核
 ## 6. 下一步（按顺序）
 
 1. **已完成：宿主机复核并提交属性测试 / fuzz。** Windows 121、Linux MSRV 122，CI run #16 三 job 全绿。
-2. **决定 fuzz 的常态运行方式**：本地 nightly 定期跑、还是加手动 / 每周 CI job；Windows runner 不支持 ASan，需 Ubuntu + nightly 或 WSL。
+2. **fuzz 常态运行方式已定**：每周 CI job（周一 `03:37 UTC` + 手动触发，每 target 默认 300 秒）；手动 10 秒 smoke 已通过。
 3. **把夹具 / Skill 验证接进 CI**（可选）：Windows runner 上跑两份 `.ps1`，或至少把 schema 校验抽成独立步骤。
 4. **真实并发修改用例**：读取期间改写文件，验证 `consistent = false` 与 `FILE_CHANGED_DURING_READ`（可做成半自动、允许跳过）。
 5. **性能实测**：大目录遍历、单文件大头部、`--max-files` 边界。
