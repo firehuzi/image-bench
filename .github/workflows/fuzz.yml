@@ -39,7 +39,10 @@ jobs:
           workspaces: "fuzz -> target"
 
       - name: Install cargo-fuzz
-        run: cargo install cargo-fuzz --version 0.12.0
+        # Build cargo-fuzz itself with stable. Its older locked dependencies do
+        # not compile under the current nightly, but the resulting tool invokes
+        # nightly correctly for the actual fuzz targets.
+        run: cargo +stable install cargo-fuzz --version 0.12.0 --locked
 
       - name: Show tool versions
         run: |
