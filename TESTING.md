@@ -12,11 +12,11 @@
 
 ```text
 Linux 沙箱（Rust 1.75 临时副本，Phase 5 第二批后）: 114 passed; 0 failed
-Linux MSRV（Rust 1.85，Phase 5 第一批后）: 107 passed; 0 failed
-Windows x64（Rust stable，Phase 5 第一批后）: 106 passed; 0 failed
+Linux MSRV（Rust 1.85，Phase 5 第二批后）: 114 passed; 0 failed
+Windows x64（Rust stable，Phase 5 第二批后）: 113 passed; 0 failed
 ```
 
-第二批（`commands.rs` 7 个单测）只在沙箱跑过；Windows 与 CI 待复跑，预期 Windows 113、Linux 114。
+第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。
 
 分布：
 
@@ -35,17 +35,17 @@ Windows x64（Rust stable，Phase 5 第一批后）: 106 passed; 0 failed
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
 | CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
 
-core 合计 71；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 114**；Windows 第二批改动后预期 **113**，尚未复跑。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 71；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 114、Windows 113**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
 ### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
 
-- `cargo test --workspace`：exit 0，**106 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 24）。
+- `cargo test --workspace`：exit 0，**113 passed / 0 failed**（core 71、CLI 单元 18、CLI 黑盒 24）。
 - `RUSTFLAGS="-D warnings" cargo test --workspace`：exit 0，无 rustc warning。第一次运行有 2 条 manifest 警告：
   - `workspace.package.authors` 未被任何成员继承；
   - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
-  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。Phase 5 复跑为 **106 passed / exit 0**，无警告。
+  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。Phase 5 第二批复跑为 **113 passed / exit 0**，无警告。
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
 - `cargo audit`：`cargo-audit` 未安装，跳过；发行前必须补跑。
 - MSRV：原声明 1.80 不成立 —— `Cargo.lock` 为 v4（Cargo 1.83+ 才稳定读取），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 的 `rust-version = "1.85"`（edition 2024）。`Cargo.toml` 已改为 1.85；CI run #3 的 `msrv` job 使用 Rust 1.85.0 与 `--locked`，Linux 106 passed。
@@ -81,6 +81,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - [CI run #5](https://github.com/firehuzi/image-bench/actions/runs/47475738215)：Phase 5 改动后 `rust`、`msrv`、`versions` 三个 job 全绿
   - `rust`（`windows-latest`）：11 + 24 + 71 = **106 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：11 + 25 + 71 = **107 passed**
+- [CI run #7](https://github.com/firehuzi/image-bench/actions/runs/47479305466)：第二批 `rust`、`msrv`、`versions` 三个 job 全绿
+  - `rust`（`windows-latest`）：18 + 24 + 71 = **113 passed**
+  - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 71 = **114 passed**
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -143,7 +146,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- Windows x64 在第二批前跑通 106 个测试（Rust stable）；第二批改动后待复跑（预期 113）。但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- Windows x64 在第二批后跑通 113 个测试（Rust stable）；但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。夹具仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。

@@ -265,7 +265,7 @@ Phase 2 已按 §4 实现。逐条核对：
 | ID | 处置 | 证据 |
 | --- | --- | --- |
 | PA-11 | 已修：条目数超过 `max_ifd_entries` 时只读 `cap` 条，`next` 置 0、`limit_hit = true`，不再在 `cap*12` 读到半个条目 | `headers/tiff.rs`；新增 `tiff_truncated_ifd_stops_instead_of_reading_next_from_entry_bytes`；workspace 107 passed（Linux，Rust 1.75 副本） |
-| PA-3 | 已删除 `Limits::max_bmff_depth`、`MAX_BMFF_DEPTH` 与 `clamped()` 对应行；`iso_bmff.rs`、`limits.rs` 注明嵌套固定三层、无递归 | Windows 106 passed、Linux MSRV 107 passed；CI run #5 全绿 |
+| PA-3 | 已删除 `Limits::max_bmff_depth`、`MAX_BMFF_DEPTH` 与 `clamped()` 对应行；`iso_bmff.rs`、`limits.rs` 注明嵌套固定三层、无递归 | Windows 113 passed、Linux MSRV 114 passed；CI run #7 全绿 |
 | PA-5 | 已关闭：MSRV 定为 1.85 并进 CI（`msrv` job，Rust 1.85.0 + `--locked`），CI run #3 三个 job 全绿 | `Cargo.toml`、`.github/workflows/ci.yml`、`TESTING.md` §2.3 |
 | PA-10 | 仍未关闭：无 fuzz / 属性测试（Phase 5 余项） | — |
 

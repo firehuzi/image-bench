@@ -11,13 +11,13 @@
 
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
-- **测试：Linux 沙箱 114 passed**（core 71、CLI 单元 18、黑盒 25；含 PA-11 回归与第二批 7 个 CLI 单测）；Windows / CI 第二批改动后待复跑，上一轮为 Windows 106 / Linux 107。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **测试：Windows stable 113 passed，Linux MSRV 114 passed**（core 71、CLI 单元 18、黑盒 Windows 24 / Linux 25；含 PA-11 回归与第二批 7 个 CLI 单测）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
 - **Phase 5 已关闭：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）、一致性判定与元数据兜底单测（各 4 / 3 个）。
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 107 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 未在宿主机上按真实 CLI 输出跑过**；`verify-skill.ps1` 未写，Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #5](https://github.com/firehuzi/image-bench/actions/runs/47475738215) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`rust` 为 Windows 106 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 107 passed。未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #7](https://github.com/firehuzi/image-bench/actions/runs/47479305466) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`rust` 为 Windows 113 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 114 passed。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE4_ACCEPTED.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
@@ -93,7 +93,7 @@ image-bench/
 ├── schema/meta-v1.json            # meta 的 data schema（Phase 5）
 ├── scripts/check-versions.mjs
 ├── .github/workflows/ci.yml
-├── TESTING.md                     # ★ 测试记录（Linux 沙箱 114；Windows / CI 待复跑）
+├── TESTING.md                     # ★ 测试记录（Windows 113；Linux MSRV 114）
 ├── HANDOFF.md                     # 本文件
 └── README.md
 ```
@@ -112,7 +112,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 ## 4. 验证记录
 
 - **Linux 沙箱（Phase 5 第二批后，Rust 1.75 临时副本）：** `cargo test --workspace` **114 passed / 0 failed**（core 71、CLI 单元 18、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。副本另把 `rust-version` 降到 1.75 才能用该工具链。
-- **Windows x64 宿主机（cargo / rustc 1.100.1，Phase 5 第一批后）：** `cargo test --workspace` **106 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` 同样通过。CI run #5 在 Windows 复核为 106 passed。第二批新增的 7 个 CLI 单测尚未在 Windows / CI 跑过（预期 113）。
+- **Windows x64 宿主机（cargo / rustc 1.100.1，Phase 5 第二批后）：** `cargo test --workspace` **113 passed / 0 failed**（core 71、CLI 单元 18、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` 同样通过。CI run #7 在 Windows 复核为 113 passed。
 - **第二批单测：** `commands.rs` 的 `finish_consistency`（未变 / 大小变 / mtime 变 / 文件消失）与 `metadata_failure`（limit / corrupt / IO）共 7 个，沙箱全过。发现 `bench-core` 目前不会把 limit 作为 `Err` 返回，CLI 的 limit 兜底是防御性分支。
 - **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。未进 CI。
 - 宿主机 `--version` → `image-bench 0.1.0`，exit 0；`Cargo.lock` 已刷新，`serde_json 1.0.154`。原始日志 `target/host-acceptance.txt`（gitignored）。
@@ -159,11 +159,11 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 **宿主机验收（部分已完成，2026-12-05）：**
 
-1. 已完成：`cargo test --workspace`（Windows 106）、`RUSTFLAGS="-D warnings"`、`--version`、锁文件刷新。
+1. 已完成：`cargo test --workspace`（Windows 113）、`RUSTFLAGS="-D warnings"`、`--version`、锁文件刷新。
 2. 已完成：成员继承 `authors` / `rust-version` 后复跑，警告消失、105 passed、exit 0。
 3. 已完成：356 张真实 JPEG 跑通；`identify` 1 项 OneDrive 瞬时错误、`meta` 全成。其它格式与损坏样本仍缺。
 4. 装 `cargo-audit` 并跑 `cargo audit`；记录 `serde_json 1.0.154` 的审计结果。
-5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked`，Phase 5 改动后 Linux 107 passed。
+5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked`，Phase 5 第二批后 Linux 114 passed。
 6. 已完成：`git init -b main`、首次提交 `949977a`、私有 GitHub 仓库与 CI run #1（`rust` / `versions` 全绿）。
 
 **Phase 4 — Agent Skill（已完成，待宿主机复核）：**
