@@ -229,7 +229,9 @@ impl MetadataScan {
 }
 
 /// Entry point used by the CLI. Returns an error only for real I/O failures;
-/// damaged or absent metadata is reported through segment states.
+/// damaged or absent metadata is reported through segment states. Never
+/// returns `METADATA_LIMIT_REACHED`: a budget hit is recorded on the affected
+/// segment (`state` / `limit_hit` / warning) and scanning continues.
 pub fn scan<R: Read + Seek>(
     format: Format,
     reader: &mut BoundedReader<R>,

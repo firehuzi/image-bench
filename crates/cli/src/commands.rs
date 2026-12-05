@@ -352,6 +352,10 @@ fn metadata_failure(
     if error.code == "IO_ERROR" || error.code == "FILE_TOO_LARGE" {
         return Err(bench_issue(error, path));
     }
+    // Defensive: bench-core currently converts a metadata limit into segment
+    // state / `limit_hit` and returns Ok, so this branch is unreachable from
+    // today's parsers. Kept so a future parser that propagates
+    // `METADATA_LIMIT_REACHED` still degrades to `limit`, not `corrupt`.
     let limit = error.code == "METADATA_LIMIT_REACHED";
     push_unique(
         warnings,

@@ -2,7 +2,7 @@
 
 **日期：** 2026-12-05
 **状态：** Phase 0–4 完成（骨架 / 嗅探与头部 / 元数据 / CLI 接线 / Agent Skill）；Phase 5（QA）进行中（属性测试已在 Windows 与 Linux MSRV 验证，两个 fuzz target 已在 Linux 沙箱跑通，并接入每周限时 CI job）；Phase 6（发布）未开始
-**规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
+**规格：** `docs/SPEC_V0.1.md`（r3，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
 
 ---
@@ -32,7 +32,7 @@
    - `examples/`：`identify-batch`、`inspect-metadata`、`detect-mislabelled`、`audit-formats`、`audit-privacy`。
 2. Skill 只指导调用 CLI 与解析 JSON，不含第二套解析逻辑；未写死安装路径，未包含下载指令。
 3. 用脚本核对：9 个文件齐全、无损坏字符、无 `rm` / `curl` / 下载类指令、文档内部引用路径全部存在、文档中的 JSON 字段名在 `bench-core::models` 中均有对应。
-4. 与实现逐项核对时发现一处 SPEC 与代码的措辞差异：`confidence` 实际只对 SVG 是 `heuristic`，CR2 / ORF / RW2 有独立签名、报 `certain`；SPEC §6.2 写的是「SVG 与 TIFF-based RAW 的分流」。文档按实现写，未改 SPEC。
+4. 与实现逐项核对时发现一处 SPEC 与代码的措辞差异：`confidence` 实际只对 SVG 是 `heuristic`，CR2 / ORF / RW2 有独立签名、报 `certain`；SPEC §6.2 写的是「SVG 与 TIFF-based RAW 的分流」。文档当时按实现写、未改 SPEC；2026-12-05 后续已把 SPEC 升 r3 修正 §6.2（决策 22）。
 5. 更新本文件；新增 `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE4.md`。
 
 ## 2. 已定决策（不要重开）
@@ -58,10 +58,12 @@
 14. **参数错误一律信封**（默认 JSON）；`--format table` 时错误写 stderr、stdout 为空。`--help` / `--version` 永为文本。
 15. **重解析点**：除 `FileType::is_symlink` 外，Windows 上检查 `FILE_ATTRIBUTE_REPARSE_POINT`（`0x400`），junction 也跳过并记 `LINK_SKIPPED`。
 16. **`--max-depth` 截断** 同样置 `truncated = true` 并记 `SCAN_TRUNCATED`（SPEC §7.10）。
-17. **元数据预算耗尽的兜底**：`metadata::scan` 返回 `Err(METADATA_LIMIT_REACHED)` 时，CLI 保留基础字段，输出 `exif.state = limit`、其余段 `absent` 并记警告；真实 I/O 错误仍算文件级错误。此路径未测试。
+17. **元数据预算耗尽的兜底**：`metadata::scan` 返回 `Err(METADATA_LIMIT_REACHED)` 时，CLI 保留基础字段，输出 `exif.state = limit`、其余段 `absent` 并记警告；真实 I/O 错误仍算文件级错误。该兜底有单测；当前 `bench-core` 把限流转成段状态后返回 `Ok`，所以分支从 core 不可达，按决策 21 保留为防御。
 18. **table 列不稳定**，只用于人读；GPS 坐标默认出现在 table / JSON，`--redact gps` 两处同时隐藏；stderr 永不输出坐标。
 19. **fuzz 常态运行 = 每周限时 CI job**（`.github/workflows/fuzz.yml`）：周一 `03:37 UTC` + `workflow_dispatch`，`ubuntu-latest` + nightly + `cargo-fuzz 0.12.0`，每 target 默认 300 秒（dispatch 输入 `max_total_time` 可调）；失败上传 `fuzz/artifacts` 并让 job 失败。不阻塞 push/PR，不做持续 fuzz，不做每次 PR 闸门，不在 Windows 上跑（MSVC 无 ASan）。
 20. **夹具 / Skill 验证并入 CI 的 `rust` job**（不另开 job）：`windows-latest` 上 `actions/setup-python` 装 `jsonschema>=4`，`cargo build` 后跑 `make-fixtures` / `verify-fixtures` / `verify-skill`；脚本退出码非 0 或日志缺 `Skips: 0` 均判失败。push / PR 阻塞；schema 校验仍内嵌在 PowerShell 脚本里。
+21. **CLI 的 limit 兜底保留为防御**：`bench-core` 目前把限流转成段状态或 `limit_hit` 后返回 `Ok`，`Err(METADATA_LIMIT_REACHED)` 分支从 core 不可达；保留并在代码注明，是为了将来解析器若直接传播该错误时仍输出 `limit` 而不是 `corrupt`。对应单测继续保留。
+22. **SPEC 升 r3 修正 §6.2**：`heuristic` 仅 SVG；CR2 / ORF / RW2 由独立签名或 TIFF 头偏移 8 的 `CR` 确定为 `certain`；NEF / ARW / DNG 一律报 `tiff`。只改措辞、写 r2→r3 修订记录，不改实现与输出契约。
 
 ## 3. 目录与关键文件
 
@@ -193,7 +195,8 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 已完成（2026-12-05）：fuzz 常态运行定为每周限时 CI job，新增 `.github/workflows/fuzz.yml`（周一 `03:37 UTC` + `workflow_dispatch`，每 target 默认 300 秒，失败上传 `fuzz/artifacts`）；10 秒 run #2 与默认 300 秒 run #3 均已通过，run #3 两个 target 各运行 301 秒且无 artifacts。
 - 已完成（2026-12-05）：`make-fixtures` / `verify-fixtures` / `verify-skill` 并入 CI 的 `rust` job；run #21 中夹具 210/210、Skill 174/174，均 `Skips: 0`。
 - 已完成（2026-12-05）：新增半自动真实并发黑盒用例 `concurrent_modification_reports_inconsistent_with_warning`；Windows 已实际命中并观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
-- 待做：性能实测；决定 CLI 的 limit 防御分支是否收敛；决定 SPEC §6.2 措辞。
+- 已完成（2026-12-05）：CLI 的 limit 防御分支定案保留并注明（决策 21）；SPEC §6.2 措辞升 r3 修正（决策 22）。
+- 待做：性能实测；无权限输入、Windows 重解析点 / junction / 长路径 / UNC 实测；真实非 JPEG / RAW 语料。
 
 ## 7. 已知问题 / 明确缺口
 
@@ -202,11 +205,11 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - `scripts/make-fixtures.ps1` / `verify-fixtures.ps1` / `verify-skill.ps1` 已在 Windows PowerShell 5.1 和 CI run #21 中执行通过（装 `jsonschema>=4`，要求 `Skips: 0`）；schema 校验仍内嵌在脚本里，不是独立步骤。
 - `FILE_CHANGED_DURING_READ` 判定已有单测，并新增半自动真实并发黑盒用例；Windows 已实际命中，Linux CI 计数通过。未命中时允许跳过；同秒内同大小改写检测不到（设计接受）。
 - 无权限输入未测（沙箱高权限）。
-- CLI 的 limit 兜底已有单测，但 `bench-core` 目前不会把 limit 作为 `Err` 返回，该分支从 core 不可达（防御性代码）。
+- CLI 的 limit 兜底已有单测；`bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 不可达，按决策 21 保留为防御（代码已注明）。
 - item schema 已补，且 `verify-fixtures.ps1` / `verify-skill.ps1` 会校验；校验随 `rust` job 在 CI 执行，但仍内嵌在脚本里，不是独立步骤。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill ZIP 未打。
-- SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。
+- ~~SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`~~：2026-12-05 已按决策 22 升 r3 修正 SPEC §6.2，实现不动。
 - `cargo-audit` 宿主机已跑通，并配置为每周独立 workflow；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
 
 **任何未测试能力不得写成通过。**

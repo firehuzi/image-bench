@@ -1,5 +1,5 @@
 # Image Bench
-## Product Specification V0.1（修订 r2）
+## Product Specification V0.1（修订 r3）
 
 **Product:** Image Bench
 **Product Family:** Micro Tools Lab（刃研社旗下产品线）
@@ -7,12 +7,14 @@
 **Product Type:** CLI + Agent Skill（本版不做桌面）
 **Primary Platform:** Windows x64
 **Status:** 已确认（2026-12-05），进入 Phase 0
-**Revision:** r2 / 2026-12-05
+**Revision:** r3 / 2026-12-05
 **Relationship:** Image Viewer 的姊妹工具。Image Viewer 停在 v1.1.0 不再改动；本工具独立仓库、独立发版。
 
 ---
 
-## 0. 修订记录（r1 → r2）
+## 0. 修订记录
+
+### r1 → r2
 
 本版只处理评审提出的规格缺口，不增加产品功能。
 
@@ -50,6 +52,13 @@
 - JPEG XL、更多 RAW 厂商识别、桌面、元数据修改（P2 / 后续版本）。
 
 **Phase 1 实现细化（2026-12-05）：** ISO BMFF 无已知图片品牌返回未知（不把 MP4 当 HEIF）；V0.1 不解析 `pitm` / `ipma`，取第一个 `ispe`。
+
+### r2 → r3（2026-12-05）
+
+只修正 §6.2 的措辞，不改实现、不改输出契约。
+
+- `heuristic` 只用于 SVG（文本特征识别）。CR2 / ORF / RW2 由 TIFF 头 + 偏移 8 的 `CR`、独立 magic `IIRO` / `IIU\0` 确定，属 `certain`；NEF / ARW / DNG 与普通 TIFF 不可区分，一律报 `tiff`，不做厂商猜测。
+- 删除 r2 中「TIFF-based RAW 的分流」这一表述：它与 §6.1 的识别依据（签名 / 容器结构）矛盾，也与实现和夹具断言不一致。
 
 ---
 
@@ -209,8 +218,10 @@ image-bench/
 `confidence` 只有三个值，含义严格限定：
 
 - `certain`：签名或容器结构足以确定格式。
-- `heuristic`：文本或结构推断，目前只有 SVG 与 TIFF-based RAW 的分流。
+- `heuristic`：文本或结构推断，目前只有 SVG（§6.4）。
 - `none`：无法识别。
+
+CR2 / ORF / RW2 由独立签名（`IIRO` / `IIU\0`）或 TIFF 头偏移 8 的 `CR` 确定，属 `certain`；NEF / ARW / DNG 与普通 TIFF 不可区分，一律报 `tiff`，不做厂商猜测。
 
 它**不**表示：文件完整、文件可被其他软件打开、元数据可读、内容是用户以为的类型。完整性由 `damaged` 表达，元数据能力由 `metadata.supported` 与逐段状态表达。三者互不替代。
 

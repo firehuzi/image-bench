@@ -114,7 +114,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - `finish_consistency`（`FILE_CHANGED_DURING_READ` 判定）：文件未变 → `consistent = true` 且无警告；大小变化 → `false` + `FILE_CHANGED_DURING_READ`；用 `File::set_modified` 把 mtime 调早 60 秒 → `false` + 警告；读取前文件被删除 → `false` + 警告。
 - `metadata_failure`（原 `metadata_output` 的 Err 分支，已抽成函数以便直接测）：`METADATA_LIMIT_REACHED` → 保留基础字段、`exif.state = "limit"`、其余段 `absent`、记 `METADATA_LIMIT_REACHED`；其它非 IO 错误 → `exif.state = "corrupt"`、记 `METADATA_PARSE_FAILED`；`IO_ERROR` → 进 `errors[]`、不产生 item、无警告。
 
-**重要发现：** 当前 `bench-core` 的 `metadata::scan` 不会把 limit 作为 `Err` 返回——`exif`、`container_metadata`、`png_text` 都把 `METADATA_LIMIT_REACHED` 转成 `Ok` + 段状态 `limit`/`partial`。所以 CLI 的 `limit` 兜底分支目前从 core 实际不可达，属于防御性代码；本测试固定了它一旦被触发时的行为。是否收敛这层防御，留到 Phase 5 余项决定。
+**重要发现：** 当前 `bench-core` 的 `metadata::scan` 不会把 limit 作为 `Err` 返回——`exif`、`container_metadata`、`png_text` 都把 `METADATA_LIMIT_REACHED` 转成 `Ok` + 段状态 `limit`/`partial`。所以 CLI 的 `limit` 兜底分支目前从 core 实际不可达，属于防御性代码；本测试固定了它一旦被触发时的行为。2026-12-05 决定保留为防御并在代码注明（HANDOFF 决策 21），本测试继续固定其行为。
 
 ### 2.6 ORF / RW2 头部修复与夹具脚本（2026-12-05）
 
@@ -251,7 +251,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 无权限输入未测（沙箱以高权限运行）。
 - 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
-- CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
+- CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达；2026-12-05 按决策 21 保留为防御。
 - item schema 已写（§2.4），由 `verify-fixtures.ps1` / `verify-skill.ps1` 校验；校验随 `rust` job 在 CI 执行（§2.10），但仍内嵌在 PowerShell 脚本里，不是单独步骤。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
