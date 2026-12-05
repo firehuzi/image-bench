@@ -772,3 +772,98 @@ fn concurrent_modification_reports_inconsistent_with_warning() {
         eprintln!("note: concurrent modification not observed in 12 attempts; treated as skipped");
     }
 }
+
+#[test]
+fn unreadable_input_reports_permission_denied_or_skips() {
+    // Semi-automatic, like the concurrent-modification case: Windows applies a
+    // deny-read ACL with `icacls`; Unix drops the file mode to 000. If the
+    // environment can still read the file (root / elevated token) or the ACL
+    // cannot be applied, the test prints a note and passes rather than
+    // claiming the permission path was exercised.
+    let dir = TempDir::new();
+    let path = dir.file("locked.jpg", &jpeg_with_make("Locked"));
+
+    if !lock_read(&path) {
+        eprintln!("note: could not make the fixture unreadable; skipping permission check");
+        return;
+    }
+    let output = run([OsStr::new("identify"), path.as_os_str()]);
+    unlock_read(&path);
+
+    let value = json(&output);
+    if value["status"] == "success" {
+        eprintln!("note: fixture stayed readable (elevated token?); skipped permission check");
+        return;
+    }
+    assert_eq!(
+        output.status.code(),
+        Some(2),
+        "one unreadable input should be a plain error"
+    );
+    assert_eq!(value["status"], "error");
+    assert_eq!(value["data"], Value::Null);
+    let errors = value["errors"].as_array().expect("errors");
+    assert!(
+        errors
+            .iter()
+            .any(|issue| issue["code"] == "PERMISSION_DENIED"),
+        "expected PERMISSION_DENIED, got {errors:?}"
+    );
+    assert!(value["warnings"].as_array().expect("warnings").is_empty());
+}
+
+/// Make a fixture unreadable by the current process. Returns false when the
+/// platform cannot do it, so the caller can skip instead of failing.
+#[cfg(unix)]
+fn lock_read(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o000)).is_ok()
+}
+
+#[cfg(unix)]
+fn unlock_read(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+}
+
+#[cfg(windows)]
+fn windows_user() -> Option<String> {
+    let user = std::env::var("USERNAME").ok().filter(|user| !user.is_empty())?;
+    Some(match std::env::var("USERDOMAIN") {
+        Ok(domain) if !domain.is_empty() => format!("{domain}\\{user}"),
+        _ => user,
+    })
+}
+
+#[cfg(windows)]
+fn lock_read(path: &Path) -> bool {
+    let Some(user) = windows_user() else {
+        return false;
+    };
+    Command::new("icacls")
+        .arg(path)
+        .arg("/deny")
+        .arg(format!("{user}:(R)"))
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
+fn unlock_read(path: &Path) {
+    if let Some(user) = windows_user() {
+        let _ = Command::new("icacls")
+            .arg(path)
+            .arg("/remove:d")
+            .arg(user)
+            .output();
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn lock_read(_path: &Path) -> bool {
+    false
+}
+
+#[cfg(not(any(unix, windows)))]
+fn unlock_read(_path: &Path) {}

@@ -12,11 +12,12 @@
 
 ```text
 Linux 沙箱（Rust 1.75 临时副本，属性测试后、并发用例前）: 122 passed; 0 failed
-Linux MSRV（Rust 1.85，并发用例后）: 123 passed; 0 failed
-Windows x64（Rust stable，并发用例后）: 122 passed; 0 failed
+Linux MSRV（Rust 1.85，并发用例后、无权限用例前）: 123 passed; 0 failed
+Windows x64（Rust stable，无权限用例后）: 123 passed; 0 failed
+Linux MSRV（Rust 1.85，无权限用例提交后）: 待 CI 复核（预期 124）
 ```
 
-加入真实并发黑盒用例后，Windows 122 / Linux 123。该用例在 Windows `--nocapture` 复跑中实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`；Linux CI 已复核相同计数。
+加入真实并发黑盒用例后，Windows 122 / Linux 123。该用例在 Windows `--nocapture` 复跑中实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`；Linux CI 已复核相同计数。再加入无权限用例后，Windows 宿主全量测试为 123 passed；定向 `--nocapture unreadable` 没有打印跳过提示，说明 Windows ACL 实际生效并走到了 `PERMISSION_DENIED` 断言。Linux 计数待 push 后 CI 复核。
 
 分布：
 
@@ -33,15 +34,15 @@ Windows x64（Rust stable，并发用例后）: 122 passed; 0 failed
 | core `metadata::mod` | 3 | 无元数据格式的 reason 与无警告、警告码去重、JPEG 容器与 EXIF 组合 |
 | core `models` | 6 | 信封字段形状、usage error、未知项 null 字段、EXIF 省略语义、metadata.supported=false、text 对象 |
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
-| CLI 黑盒（`crates/cli/tests/cli.rs`） | 26（Linux）/ 25（Windows） | 见 §3 |
+| CLI 黑盒（`crates/cli/tests/cli.rs`） | 27（Linux，待 CI）/ 26（Windows） | 见 §3 |
 
-core 合计 73；CLI 合计 44（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 43（Windows）；加 6 个属性测试后总计 **Linux 123、Windows 122**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 73；CLI 合计 45（Linux，含 1 个 `#[cfg(unix)]` 黑盒，待 CI）/ 44（Windows）；加 6 个属性测试后总计 **Linux 预期 124、Windows 123**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
 ### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
 
-- `cargo test --workspace`：exit 0，**122 passed / 0 failed**（core 单元 73 + 属性 6、CLI 单元 18、CLI 黑盒 25）。
+- `cargo test --workspace`：exit 0，**123 passed / 0 failed**（core 单元 73 + 属性 6、CLI 单元 18、CLI 黑盒 26）。新增的无权限用例未走跳过分支。
 - `RUSTFLAGS="-D warnings" cargo test --workspace`：exit 0，无 rustc warning。第一次运行有 2 条 manifest 警告：
   - `workspace.package.authors` 未被任何成员继承；
   - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
@@ -228,7 +229,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 相对输入：输出为绝对路径、正斜杠。
 - **真实并发修改（2026-12-05 新增，半自动）：** `concurrent_modification_reports_inconsistent_with_warning` 在 `meta` 读取期间用后台线程把文件大小在 `S` / `S+1` 间切换，逐次断言 `consistent` 与 `FILE_CHANGED_DURING_READ` 互斥（即 `consistent == !warned`）。若 12 次内未观察到竞态（文件不可写，或 mtime 粒度太粗），测试打印说明后跳过，不判失败；命中时打印 `note: observed consistent=false with FILE_CHANGED_DURING_READ`（用 `--nocapture` 可见）；但若子进程没有打印 JSON 信封（如 panic 的 101、被信号杀死），直接判失败，不会被当成「未观察到」。**Windows 宿主已实际命中并观察到上述提示，单测通过。**
 
-以上原有 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除。新增并发用例后，Windows 实际执行 25 个；Linux CI run #21 实际执行 26 个并通过。
+- **无读取权限（2026-12-05 新增，半自动）：** `unreadable_input_reports_permission_denied_or_skips` 用 Unix mode `000` 或 Windows `icacls /deny "<DOMAIN\user>:(R)"` 让夹具不可读；若环境仍能读取（root / 提升令牌）或权限设置失败，打印说明后跳过。断言：`status = error`、exit 2、`data = null`、`errors[]` 含 `PERMISSION_DENIED`、无 warnings。**Windows 宿主已实际执行并命中 ACL 拒绝分支，没有跳过；Linux CI 待复核。**
+
+以上原有 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除。新增并发用例后，Windows 实际执行 25 个；Linux CI run #21 实际执行 26 个并通过。再加无权限用例后，Windows 宿主已实际执行 26 个并通过；Linux 预期 27 个，待 push 后 CI 复核。
 
 信封另外用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（一次手工运行，未纳入 CI）。
 
@@ -244,11 +247,12 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）；再加无权限用例后，Windows 宿主为 123 passed，Linux 预期 124、待 CI 复核。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测；实测步骤见 `docs/WINDOWS_CHECKS.md`，尚未执行。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 run #16 跑出 122 passed，并在当前 run #21 跑出 123 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），并新增半自动真实并发黑盒用例（§3）；Windows 已实际命中，Linux CI 已复核 123 项总计数，但普通日志未证明该用例命中。未命中时仍允许跳过；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
-- 无权限输入未测（沙箱以高权限运行）。
+- 无权限输入已有半自动黑盒用例（§3，`unreadable_input_reports_permission_denied_or_skips`）；Windows 宿主已实际命中 ACL 拒绝分支，Linux CI 的非 root 分支待复核。
+- Windows 路径边界的实测步骤见 `docs/WINDOWS_CHECKS.md`（符号链接 / junction / 长路径 / UNC / 无权限），**尚未执行**。
 - 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达；2026-12-05 按决策 21 保留为防御。
