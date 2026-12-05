@@ -42,7 +42,12 @@ pub fn parse<R: Read + Seek>(reader: &mut BoundedReader<R>) -> Result<HeaderResu
     } else {
         be_u16(&header[2..4])
     };
-    if magic != 42 {
+    // Plain TIFF and CR2 use magic 42. ORF ("IIRO" / "MMOR") and RW2 ("IIU\0")
+    // keep the IFD layout but replace the magic word; the format was already
+    // established by signature detection, so accept those magic values here
+    // (SPEC §6.1). 0x4F52 is "RO" little-endian and "OR" big-endian.
+    let magic_ok = magic == 42 || magic == 0x4F52 || (little && magic == 0x0055);
+    if !magic_ok {
         return Ok(damaged(info, false));
     }
 

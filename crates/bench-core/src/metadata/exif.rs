@@ -137,7 +137,11 @@ pub fn parse<R: Read + Seek>(
         b"MM" => Endian::Big,
         _ => return Ok(corrupt_exif(false)),
     };
-    if endian.u16(&header[2..4]) != 42 {
+    // TIFF and CR2 use magic 42. ORF and RW2 replace the magic word but keep
+    // the IFD layout (SPEC §6.1); accept those so their EXIF is readable.
+    let magic = endian.u16(&header[2..4]);
+    let little = matches!(endian, Endian::Little);
+    if magic != 42 && magic != 0x4F52 && !(little && magic == 0x0055) {
         return Ok(corrupt_exif(false));
     }
     let ifd0_offset = endian.u32(&header[4..8]) as u64;
@@ -1042,6 +1046,18 @@ mod tests {
         let latitude = result.gps.latitude.expect("lat");
         assert!((latitude - 31.2304).abs() < 1e-6);
         assert_eq!(result.gps.altitude_m, Some(12.3));
+    }
+
+    #[test]
+    fn orf_and_rw2_magic_words_are_accepted() {
+        let base = build_tiff(vec![ascii(TAG_MAKE, "Olympus")], None, None);
+        for magic in [b"RO", b"U\0"] {
+            let mut bytes = base.clone();
+            bytes[2..4].copy_from_slice(magic);
+            let result = parse_bytes(bytes);
+            assert_eq!(result.state, SegmentState::Parsed, "{result:?}");
+            assert_eq!(result.data.camera.make.as_deref(), Some("Olympus"));
+        }
     }
 
     #[test]

@@ -237,6 +237,40 @@ mod tests {
         out
     }
 
+    /// ORF keeps the TIFF IFD layout but its magic word is "RO", not 42.
+    fn orf_bytes() -> Vec<u8> {
+        let mut out = b"IIRO".to_vec();
+        out.extend_from_slice(&8u32.to_le_bytes());
+        out.extend_from_slice(&2u16.to_le_bytes());
+        out.extend_from_slice(&256u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&257u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out
+    }
+
+    /// RW2 uses the same IFD layout with the magic word "U\0" (0x0055).
+    fn rw2_bytes() -> Vec<u8> {
+        let mut out = b"IIU\x00".to_vec();
+        out.extend_from_slice(&8u32.to_le_bytes());
+        out.extend_from_slice(&2u16.to_le_bytes());
+        out.extend_from_slice(&256u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&257u16.to_le_bytes());
+        out.extend_from_slice(&4u16.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&0u32.to_le_bytes());
+        out
+    }
+
     /// IFD0 claims three entries but a test limit of two stops the reader.
     /// The bytes where entry three starts would decode as `0xFFFF_FFFF` if read
     /// as the `next` pointer from `cap * 12` (PA-11).
@@ -401,6 +435,20 @@ mod tests {
         assert_eq!(result.info.height, Some(1));
         assert_eq!(result.info.frame_count, Some(1));
         assert!(!result.damaged);
+    }
+
+    #[test]
+    fn orf_and_rw2_accept_their_own_magic_word() {
+        for (format, bytes) in [
+            (Format::Orf, orf_bytes()),
+            (Format::Rw2, rw2_bytes()),
+        ] {
+            let result = parse(format, bytes);
+            assert_eq!(result.info.width, Some(2));
+            assert_eq!(result.info.height, Some(1));
+            assert_eq!(result.info.frame_count, Some(1));
+            assert!(!result.damaged);
+        }
     }
 
     #[test]

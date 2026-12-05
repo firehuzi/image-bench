@@ -154,6 +154,7 @@
 | PA-9 | 单文件 16 MiB 读取预算由 detection / header / metadata 共用；ISO BMFF 前缀一次可占 2 MiB | 低 | Phase 3 接线时明确各阶段读取量并在 `--verbose` 记录 `used()`；避免大前缀挤掉元数据预算 |
 | PA-10 | 无 fuzz / 属性测试 | 已知缺口 | Phase 5；不要写成已覆盖 |
 | PA-11 | IFD 条目数超过 `max_ifd_entries` 时，`read_ifd` 只读 `cap` 条，却在 `cap*12` 处读 `next` 指针（`tiff.rs:256-261`）。真实 `next` 位于 `count*12`，因此截断分支读到的是第 cap+1 个条目的前 4 字节，可能顺着垃圾偏移继续走 | 低（仅病态文件；`limit_hit` 已置位，`frame_count = null`，不 panic） | 头部解析器本轮不改；**Phase 2 的 walker 必须在截断时停止，不读 next**，或在超限前一次性校验 `count*12+4` 是否在文件内 |
+| PA-12 | `headers/tiff.rs` 与 `metadata/exif.rs` 都硬性要求 TIFF magic = 42，而 ORF 用 `RO`、RW2 用 `U\0` 取代了 magic 字（`tiff.rs:45`、`exif.rs:140`）。结果是 ORF/RW2 被认出格式后一律 `damaged = true`、元数据 `header_damaged`，与 SPEC §6.1 的“ORF/RW2 走 TIFF IFD、读 EXIF”不符 | 中（真实格式全量失败，不只是病态文件） | 已修（2026-12-05）：格式已由签名检测确定，两处解析器在 42 之外接受 `0x4F52`（ORF）与 `0x0055`（RW2）；新增 2 个单测。见 §9 |
 
 ---
 
@@ -270,3 +271,24 @@ Phase 2 已按 §4 实现。逐条核对：
 | PA-10 | 仍未关闭：无 fuzz / 属性测试（Phase 5 余项） | — |
 
 PA-1 / PA-2 / PA-4 / PA-6–PA-9 的结论不变。
+
+---
+
+## 9. PA-12：ORF / RW2 magic（2026-12-05 修复）
+
+**触发方式：** 用真实签名生成最小夹具（`scripts/make-fixtures.ps1`）后发现。ORF 文件以 `IIRO` 开头，RW2 以 `IIU\0` 开头；二者都保留 TIFF 的 IFD 布局，但把 magic 字 42 换成了别值。
+
+**修复：** `headers/tiff.rs` 与 `metadata/exif.rs` 在 magic 42 之外接受：
+
+- `0x4F52`：小端对应 `RO`，大端对应 `OR`（ORF）；
+- `0x0055`：小端对应 `U\0`（RW2）。
+
+两处都先由 `detection` 确定格式，再进入 TIFF 解析，因此接受这些 magic 不会把普通 TIFF 误判。普通 TIFF / CR2 的 42 分支不变。
+
+**证据：**
+
+- `headers::orf_and_rw2_accept_their_own_magic_word`：最小 ORF/RW2 头部给出 2×1，`damaged = false`。
+- `metadata::exif::orf_and_rw2_magic_words_are_accepted`：`IIRO` / `IIU\0` 的 TIFF 载荷读 `Make = Olympus`，段状态 `parsed`。
+- Linux 沙箱（Rust 1.75 副本）：workspace **116 passed**（core 73、CLI 单元 18、黑盒 25），`-D warnings` 干净。Windows 宿主机（Rust stable）：**115 passed**。Linux MSRV 1.85 的 116 项 CI 复核待推送后执行。
+
+**仍未验证：** 真实 ORF / RW2 文件；厂商变体、MakerNotes、RAW 数据。合成夹具只证明 magic 分派与 IFD 读取路径。

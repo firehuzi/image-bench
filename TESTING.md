@@ -11,12 +11,12 @@
 ## 2. 结果
 
 ```text
-Linux 沙箱（Rust 1.75 临时副本，Phase 5 第二批后）: 114 passed; 0 failed
-Linux MSRV（Rust 1.85，Phase 5 第二批后）: 114 passed; 0 failed
-Windows x64（Rust stable，Phase 5 第二批后）: 113 passed; 0 failed
+Linux 沙箱（Rust 1.75 临时副本，ORF/RW2 修复后）: 116 passed; 0 failed
+Linux MSRV（Rust 1.85）: 已提交，等待 CI 复核；预期 116
+Windows x64（Rust stable，ORF/RW2 修复后）: 115 passed; 0 failed
 ```
 
-第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。
+第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。ORF/RW2 修复（§2.6）新增 2 个 core 单测，Windows 宿主机已跑出 115；Linux MSRV 116 待 CI 复核。
 
 分布：
 
@@ -24,9 +24,9 @@ Windows x64（Rust stable，Phase 5 第二批后）: 113 passed; 0 failed
 | --- | ---: | --- |
 | core `reader::bounded` | 8 | 精确读取、越界、总预算、单次上限、硬上限钳制、前缀跨块 |
 | core `detection::magic` | 9 | 固定签名、CR2 优先于 TIFF、WebP RIFF、ISO BMFF 品牌、SVG 启发式、空 / 随机 / 前缀不完整 |
-| core `headers` | 15 | PNG IHDR/tRNS/acTL/上限、JPEG SOF、GIF 帧与透明、WebP VP8L、TIFF IFD、TIFF 条目超限（PA-11 回归）、BMP、ICO、AVIF ispe、PSD、SVG 空头 |
+| core `headers` | 16 | PNG IHDR/tRNS/acTL/上限、JPEG SOF、GIF 帧与透明、WebP VP8L、TIFF IFD、TIFF 条目超限（PA-11 回归）、ORF/RW2 自有 magic、BMP、ICO、AVIF ispe、PSD、SVG 空头 |
 | core `errors` | 1 | 错误码与显示 |
-| core `metadata::exif` | 13 | 常用字段与 GPS、大小端、缺失字段省略、坏头 / 截断 IFD、自指 Exif 指针、条目上限、类型错误、分母为零、日期归一化、GPS 指针越界 |
+| core `metadata::exif` | 14 | 常用字段与 GPS、大小端、缺失字段省略、坏头 / 截断 IFD、自指 Exif 指针、条目上限、类型错误、分母为零、日期归一化、GPS 指针越界、ORF/RW2 magic |
 | core `metadata::gps` | 6 | 北纬东经为正、南纬西经为负、海拔负值、缺半球参考不猜、分秒越界、空段 absent |
 | core `metadata::png_text` | 6 | tEXt / iTXt、XMP 关键字视为存在性、压缩 iTXt 跳过并 partial、条目上限、chunk 长度越界、畸形文本 |
 | core `metadata::container_metadata` | 4 | JPEG APP1 / APP2 / APP13 定位、截断段、GIF 注释、WebP EXIF / ICCP / XMP |
@@ -35,7 +35,7 @@ Windows x64（Rust stable，Phase 5 第二批后）: 113 passed; 0 failed
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
 | CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
 
-core 合计 71；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 114、Windows 113**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 73；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 116、Windows 115**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
@@ -102,6 +102,25 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 **重要发现：** 当前 `bench-core` 的 `metadata::scan` 不会把 limit 作为 `Err` 返回——`exif`、`container_metadata`、`png_text` 都把 `METADATA_LIMIT_REACHED` 转成 `Ok` + 段状态 `limit`/`partial`。所以 CLI 的 `limit` 兜底分支目前从 core 实际不可达，属于防御性代码；本测试固定了它一旦被触发时的行为。是否收敛这层防御，留到 Phase 5 余项决定。
 
+### 2.6 ORF / RW2 头部修复与夹具脚本（2026-12-05）
+
+**发现：** 用真实签名生成最小样本（ORF `IIRO`、RW2 `IIU\0`）后，`identify` 报格式正确但 `damaged = true`，`meta` 报 `header_damaged`。原因是 `headers/tiff.rs` 与 `metadata/exif.rs` 都要求 TIFF magic 等于 42，而 ORF/RW2 的这两个字节按设计不是 42（SPEC §6.1 要求它们走 TIFF IFD）。
+
+**修复：** 两处解析器在 TIFF magic 42 之外接受 `0x4F52`（ORF 的 `RO` / `OR`）与 `0x0055`（RW2 的 `U\0`）；格式已由签名检测确定，不影响普通 TIFF。新增 2 个单测：`headers::orf_and_rw2_accept_their_own_magic_word`、`metadata::exif::orf_and_rw2_magic_words_are_accepted`。修复后 ORF/RW2 的最小样本 `damaged = false`、`exif.state = parsed`。
+
+**夹具脚本（新增）：**
+
+- `scripts/make-fixtures.ps1`：生成 52 个文件到 `target/fixtures`（gitignored）。覆盖 SPEC §13.1：15 个格式的最小合法头、EXIF/GPS、无 EXIF、损坏 EXIF、PNG eXIf + tEXt、PNG iCCP + XMP、WebP EXIF、TIFF EXIF、GIF 注释、扩展名造假（含无扩展名 / 双扩展名 / 大写）、空 / 短 / 随机 / 截断前缀 / 仅签名 / 越界 chunk 长度 / 循环 IFD / 多 ispe / 截断 GIF、中文名 / 空格 / 特殊字符 / 深层目录 / 近 240 字符长路径、10 个文件用于 `--max-files`。另写 `manifest.tsv`（相对路径、字节数、SHA-256、mtime）。
+- `scripts/verify-fixtures.ps1`：对夹具跑 `identify` / `meta`，断言 SPEC §8.2、§9.3、§13.3 的关键结果（格式、尺寸、damaged、警告码、退出码、`--redact gps`、`--max-files`、`--max-depth`、混合 partial、两次运行逐字节一致），可选地用 python + `jsonschema>=4` 校验 envelope 与 item schema，最后重算 SHA-256 / 大小 / mtime 证明只读。
+
+**已验证（Linux 沙箱，Rust 1.75 临时副本）：**
+
+- 以等价 Python 生成同一组字节，构建后的 Linux CLI 对 15 个 valid、8 个 meta、6 个 spoofed、9 个 damaged 样本的断言全部符合；`identify` 全量 exit 3（1 个 `DECODE_FAILED`），`meta` 全量 exit 3（同一文件无项）。
+- envelope + `identify-v1` / `meta-v1` schema 用 jsonschema 4.26（Draft 2020-12）校验通过。
+- 两次 `identify` 输出逐字节相等；夹具 SHA-256 / 大小 / mtime 读取前后不变（在 Python 侧核对）。
+
+**宿主机执行（Windows PowerShell 5.1）：** `make-fixtures.ps1` 退出码 0，生成 52 个文件、3,911 B 与 `manifest.tsv`；`verify-fixtures.ps1` 退出码 0，实际 **Checks 210 / Failures 0 / Skips 0**。schema 校验被自动发现并执行，没有走 skip 分支；只读校验中文件数、SHA-256、大小与 mtime 均未变化，manifest 与磁盘一致。日志为 `target/make-fixtures.log`、`target/verify-fixtures.log`（gitignored）。
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。
@@ -146,9 +165,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- Windows x64 在第二批后跑通 113 个测试（Rust stable）；但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- Windows x64 在 ORF/RW2 修复后跑通 115 个测试（Rust stable）；Linux MSRV 116 待 CI 复核。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
-- 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。夹具仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体未覆盖。
+- 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
 - 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
