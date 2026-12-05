@@ -16,7 +16,7 @@
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.80 与 fuzz 仍未验证；其它格式仍无真实样本。**
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 未在宿主机上按真实 CLI 输出跑过**；`verify-skill.ps1` 未写，Skill ZIP 未打。
-- 未 git init、未建 GitHub、CI 未运行；未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #1](https://github.com/firehuzi/image-bench/actions/runs/47470155037) 的 `rust` 与 `versions` 两个 job 均成功。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE4_ACCEPTED.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
@@ -146,7 +146,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 ```
 
 - 只改副本的 `Cargo.toml`；仓库声明保持 `2` / `4` / `1` / `1`。
-- 不要跑 `git init` / `git status`（FUSE 易留 `.git/index.lock`）；交给宿主机。
+- 仓库已在宿主机完成 `git init` 与首次推送；后续 git 操作仍交给宿主机，避免 FUSE 挂载留下 `.git/index.lock`。
 - PowerShell 5.1：`$ErrorActionPreference="Stop"` 下原生命令 stderr 会抛 `NativeCommandError`；`Join-Path` 不认绝对子路径。
 - 记录路径用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死用户名。
 
@@ -159,7 +159,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 3. 已完成：356 张真实 JPEG 跑通；`identify` 1 项 OneDrive 瞬时错误、`meta` 全成。其它格式与损坏样本仍缺。
 4. 装 `cargo-audit` 并跑 `cargo audit`；记录 `serde_json 1.0.154` 的审计结果。
 5. 可选：用 rustup 装 1.80 工具链跑一次，验证 MSRV。
-6. `git init -b main`、首次提交、建 GitHub、跑 CI。
+6. 已完成：`git init -b main`、首次提交 `949977a`、私有 GitHub 仓库与 CI run #1（`rust` / `versions` 全绿）。
 
 **Phase 4 — Agent Skill（已完成，待宿主机复核）：**
 
@@ -175,7 +175,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 ## 7. 已知问题 / 明确缺口
 
-- Windows x64 与 stable 1.100.1 已构建并跑通 105 个测试；**MSRV 1.80 未验证**；`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
+- Windows x64 与 stable 1.100.1 已构建并跑通 105 个测试；**MSRV 1.80 未验证**，且 `Cargo.lock` 为 v4，Cargo 1.83 才开始稳定支持，当前声明的 1.80 无法读取该锁文件。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
 - 无 fuzz / 属性测试；真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；「未 panic」仍仅为静态与现有用例结论。
 - `FILE_CHANGED_DURING_READ` 实现存在但无自动测试。
 - 无权限输入未测（沙箱高权限）。
@@ -184,7 +184,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档尚未在宿主机按真实 CLI 输出逐例执行；`verify-skill.ps1` 与 Skill ZIP 未做。
 - SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。
-- 真实照片语料未跑；`cargo-audit` 未安装；未 git init / 未建 GitHub / CI 未运行 / 未打 release。
+- `cargo-audit` 未安装；未打 release。CI 当前只在 Windows 跑 `rust`，Linux 的 `#[cfg(unix)]` 用例未进入 CI；`cargo test` 尚未加 `--locked`。
 
 **任何未测试能力不得写成通过。**
 
