@@ -40,6 +40,57 @@ jobs:
           }
           Write-Output 'no image decoder or UI toolkit in the image-bench-cli dependency tree'
 
+      # ---- Fixture and Skill verification ----
+      # Builds the CLI, generates the 52 synthetic fixtures, runs both
+      # PowerShell verifiers, and fails if JSON Schema checks were skipped.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install jsonschema
+        run: python -m pip install --disable-pip-version-check "jsonschema>=4"
+
+      - name: Build CLI for verification
+        run: cargo build --workspace
+
+      - name: Generate fixtures
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-fixtures.ps1
+
+      - name: Verify fixtures
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-fixtures.ps1 *> target/verify-fixtures.log
+          $code = $LASTEXITCODE
+          Get-Content -Path target/verify-fixtures.log
+          if ($code -ne 0) { exit $code }
+          if (-not (Select-String -Path target/verify-fixtures.log -Pattern 'Skips: 0' -Quiet)) {
+            Write-Error 'verify-fixtures skipped JSON Schema checks; expected Skips: 0'
+            exit 1
+          }
+
+      - name: Verify Skill workflows
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-skill.ps1 *> target/verify-skill.log
+          $code = $LASTEXITCODE
+          Get-Content -Path target/verify-skill.log
+          if ($code -ne 0) { exit $code }
+          if (-not (Select-String -Path target/verify-skill.log -Pattern 'Skips: 0' -Quiet)) {
+            Write-Error 'verify-skill skipped JSON Schema checks; expected Skips: 0'
+            exit 1
+          }
+
+      - name: Upload verification logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-logs
+          path: |
+            target/verify-fixtures.log
+            target/verify-skill.log
+          if-no-files-found: ignore
+
   msrv:
     runs-on: ubuntu-latest
     steps:

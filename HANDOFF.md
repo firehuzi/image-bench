@@ -11,15 +11,15 @@
 
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
-- **测试：Windows stable 121 passed，Linux MSRV 122 passed**（core 单元 73 + 属性测试 6、CLI 单元 18、黑盒 Windows 24 / Linux 25）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **测试：Windows stable 122 passed；Linux MSRV 预期 123、待 CI 复核**（core 单元 73 + 属性测试 6、CLI 单元 18、黑盒 Windows 25 / Linux 预期 26）。Windows `RUSTFLAGS="-D warnings"` 无 rustc warning；并发用例已实际命中。记录见 `TESTING.md`。
 - **Phase 5 已关闭：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、PA-12（ORF/RW2 magic 不是 42 导致一律 damaged；两处解析器与 2 个单测已修）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）、一致性判定与元数据兜底单测（各 4 / 3 个）、cargo audit（0.23.0，32 依赖，0 vulnerabilities / 0 warnings）。
-- **夹具脚本已在宿主机执行：** `scripts/make-fixtures.ps1` 生成 52 个最小样本 + manifest；`scripts/verify-fixtures.ps1` 在 Windows PowerShell 5.1 下完成 **210 项检查、0 failure、0 skip**，含 CLI 行为、schema 校验与只读证明。
+- **夹具脚本已在宿主机执行：** `scripts/make-fixtures.ps1` 生成 52 个最小样本 + manifest；`scripts/verify-fixtures.ps1` 在 Windows PowerShell 5.1 下完成 **210 项检查、0 failure、0 skip**，含 CLI 行为、schema 校验与只读证明。（2026-12-05 的改动把 `make-fixtures` / `verify-fixtures` / `verify-skill` 并入 CI 的 `rust` job，见 TESTING §2.10；**尚未 push，CI 未运行**。）
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）。属性测试在 Windows/Linux 分别为 121/122；两个 fuzz target 已在 Linux 沙箱各跑 20 万次无 crash，并接入每周限时 CI job（`fuzz.yml`，不阻塞 push/PR）；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #19](https://github.com/firehuzi/image-bench/actions/runs/47494549081) 的 `rust`、`msrv`、`versions` 三个 job 均成功；独立 Dependency audit workflow 手动 run #1 成功；Fuzz workflow 手动 run #2 成功（两 target 各 10 秒）。未打 release。
-- 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_PROPERTY_FUZZ.md`。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；历史 CI run #19、Dependency audit run #1、Fuzz run #2 均成功。本批 CI 接入与并发用例尚未 push。未打 release。
+- 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_CI_CONCURRENCY.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
 ## 1. 本次会话（Phase 4）做了什么
@@ -61,6 +61,7 @@
 17. **元数据预算耗尽的兜底**：`metadata::scan` 返回 `Err(METADATA_LIMIT_REACHED)` 时，CLI 保留基础字段，输出 `exif.state = limit`、其余段 `absent` 并记警告；真实 I/O 错误仍算文件级错误。此路径未测试。
 18. **table 列不稳定**，只用于人读；GPS 坐标默认出现在 table / JSON，`--redact gps` 两处同时隐藏；stderr 永不输出坐标。
 19. **fuzz 常态运行 = 每周限时 CI job**（`.github/workflows/fuzz.yml`）：周一 `03:37 UTC` + `workflow_dispatch`，`ubuntu-latest` + nightly + `cargo-fuzz 0.12.0`，每 target 默认 300 秒（dispatch 输入 `max_total_time` 可调）；失败上传 `fuzz/artifacts` 并让 job 失败。不阻塞 push/PR，不做持续 fuzz，不做每次 PR 闸门，不在 Windows 上跑（MSVC 无 ASan）。
+20. **夹具 / Skill 验证并入 CI 的 `rust` job**（不另开 job）：`windows-latest` 上 `actions/setup-python` 装 `jsonschema>=4`，`cargo build` 后跑 `make-fixtures` / `verify-fixtures` / `verify-skill`；脚本退出码非 0 或日志缺 `Skips: 0` 均判失败。push / PR 阻塞；schema 校验仍内嵌在 PowerShell 脚本里。
 
 ## 3. 目录与关键文件
 
@@ -101,7 +102,7 @@ image-bench/
 ├── scripts/make-fixtures.ps1      # ★ Phase 5：52 个夹具 + manifest
 ├── scripts/verify-fixtures.ps1    # ★ Phase 5：CLI 断言 + schema + 只读证明
 ├── scripts/verify-skill.ps1       # ★ Phase 5：五个 Skill 工作流 + schema + 只读证明
-├── .github/workflows/{ci,audit,fuzz}.yml
+├── .github/workflows/{ci,audit,fuzz}.yml  # ci 含夹具 / Skill 验证
 ├── TESTING.md                     # ★ 测试记录（含属性测试与 fuzz；Windows 121，Linux 122）
 ├── HANDOFF.md                     # 本文件
 └── README.md
@@ -120,18 +121,18 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 
 ## 4. 验证记录
 
-- **Linux 沙箱（属性测试后，Rust 1.75 临时副本）：** `cargo test --workspace` **122 passed / 0 failed**（core 73 + 属性 6、CLI 单元 18、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。
-- **Windows x64 宿主机（cargo / rustc 1.100.1，属性测试后）：** `cargo test --workspace` **121 passed / 0 failed**（core 73 + 属性 6、CLI 单元 18、CLI 黑盒 24）；`cargo build --workspace` 与 `-D warnings` 复跑通过。
+- **Linux 沙箱（属性测试后、并发用例前，Rust 1.75 临时副本）：** `cargo test --workspace` **122 passed / 0 failed**（core 73 + 属性 6、CLI 单元 18、CLI 黑盒 25）；并发用例后的 Linux 123 待 CI。
+- **Windows x64 宿主机（cargo / rustc 1.100.1，并发用例后）：** `cargo test --workspace` **122 passed / 0 failed**（core 73 + 属性 6、CLI 单元 18、CLI 黑盒 25）；`RUSTFLAGS="-D warnings"` 同样通过。`--nocapture` 实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
 - **夹具脚本（Windows PowerShell 5.1）：** `make-fixtures.ps1` 生成 52 个文件、3,911 B 与 manifest；`verify-fixtures.ps1` 完成 210 项检查、0 failure、0 skip，包含 envelope + item schema 校验和只读哈希/mtime 证明。日志为 `target/make-fixtures.log`、`target/verify-fixtures.log`（gitignored）。
 - **第二批单测：** `commands.rs` 的 `finish_consistency`（未变 / 大小变 / mtime 变 / 文件消失）与 `metadata_failure`（limit / corrupt / IO）共 7 个，沙箱全过。发现 `bench-core` 目前不会把 limit 作为 `Err` 返回，CLI 的 limit 兜底是防御性分支。
-- **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。未进 CI。
+- **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。这些真实输出不提交、不进 CI；2026-12-05 起 CI 在合成夹具上跑同一套 schema。
 - 宿主机 `--version` → `image-bench 0.1.0`，exit 0；`Cargo.lock` 已刷新，`serde_json 1.0.154`。原始日志 `target/host-acceptance.txt`（gitignored）。
 - 宿主机 cargo 第一次打印 2 条 manifest 警告（`authors` / `rust-version` 未继承）；给两个成员补 `*.workspace = true` 后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
 - **真实语料（Windows）：** `OneDrive/Pictures/已保存的图片` 356 张 JPEG。`identify` 355 项 + 1 个 OneDrive 瞬时 `IO_ERROR`（`partial`，exit 3）；`meta` 356/356 成功（exit 0）。EXIF parsed 169 / absent 187 / corrupt 0；GPS redacted 31 / absent 325，无坐标残留；ICC 16、XMP 49、IPTC 31；`damaged` 0、`consistent=false` 0、扩展名不符 0。产物哈希见 `TESTING.md` §2.2。
-- 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次，未进 CI）。
+- 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次；2026-12-05 起 CI 在合成夹具上跑 schema，真实输出不在 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、release 构建。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由手动 10 秒 dispatch 验证 workflow，每周 300 秒的计划运行仍未发生。
+**未验证：** 长路径 / UNC / junction 实际行为、无权限输入、release 构建。`FILE_CHANGED_DURING_READ` 的半自动真实并发黑盒用例已在 Windows 宿主实际命中；Linux 待 CI。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由手动 10 秒 dispatch 验证 workflow，每周 300 秒的计划运行仍未发生。
 
 ## 5. 环境与坑（沙箱）
 
@@ -190,17 +191,19 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - **已完成（宿主机 / CI）：** 两份 PowerShell 脚本运行通过；属性测试加入后 Windows 121、Linux MSRV 122（§TESTING 2.9）。
 - 已完成：属性测试（`crates/bench-core/tests/properties.rs`）与两个 fuzz target（`fuzz/`），沙箱两目标各 20 万次无 crash。
 - 已完成（2026-12-05）：fuzz 常态运行定为每周限时 CI job，新增 `.github/workflows/fuzz.yml`（周一 `03:37 UTC` + `workflow_dispatch`，每 target 默认 300 秒，失败上传 `fuzz/artifacts`）；手动 10 秒 run #2 已通过。
-- 待做：真实并发修改用例、性能实测；决定 CLI 的 limit 防御分支是否收敛。
+- 已完成（2026-12-05）：`make-fixtures` / `verify-fixtures` / `verify-skill` 并入 CI 的 `rust` job；CI 装 `jsonschema>=4` 并要求 `Skips: 0`。首次运行待 push 后确认。
+- 已完成（2026-12-05）：新增半自动真实并发黑盒用例 `concurrent_modification_reports_inconsistent_with_warning`；Windows 已实际命中并观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
+- 待做：性能实测；决定 CLI 的 limit 防御分支是否收敛；决定 SPEC §6.2 措辞。
 
 ## 7. 已知问题 / 明确缺口
 
 - 加入属性测试后，Windows stable 为 121 passed，Linux MSRV 为 122 passed（run #16）。**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = "1.85"`、edition 2024，所以 1.80 / 1.83 都不成立）。PA-12 已修但只有合成 ORF/RW2 样本，真实 RAW 未测。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
 - 属性测试与两个 fuzz target 已加入（TESTING §2.9），沙箱各 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，且 CI 从空语料开始、每周只跑固定时长——「每周跑过」不等于「已证明」。真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；52 个合成夹具只覆盖最小结构。
-- `scripts/make-fixtures.ps1` / `verify-fixtures.ps1` 已在 Windows PowerShell 5.1 下执行通过；schema 校验仍在验证脚本内，尚未抽成独立 CI 步骤。
-- `FILE_CHANGED_DURING_READ` 判定已有单测，但没有真实并发黑盒用例；同秒内同大小改写检测不到（设计接受）。
+- `scripts/make-fixtures.ps1` / `verify-fixtures.ps1` / `verify-skill.ps1` 已在 Windows PowerShell 5.1 下执行通过，并已并入 CI 的 `rust` job（装 `jsonschema>=4`，要求 `Skips: 0`）；schema 校验仍内嵌在脚本里，不是独立步骤。**CI 首次运行待 push 后确认。**
+- `FILE_CHANGED_DURING_READ` 判定已有单测，并新增半自动真实并发黑盒用例；Windows 已实际命中，Linux 待 CI。未命中时允许跳过；同秒内同大小改写检测不到（设计接受）。
 - 无权限输入未测（沙箱高权限）。
 - CLI 的 limit 兜底已有单测，但 `bench-core` 目前不会把 limit 作为 `Err` 返回，该分支从 core 不可达（防御性代码）。
-- item schema 已补，且 `verify-fixtures.ps1` / `verify-skill.ps1` 会校验；但校验仍只在宿主机 PowerShell 脚本内，未成为独立 CI 步骤。
+- item schema 已补，且 `verify-fixtures.ps1` / `verify-skill.ps1` 会校验；校验随 `rust` job 在 CI 执行，但仍内嵌在脚本里，不是独立步骤。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill ZIP 未打。
 - SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。

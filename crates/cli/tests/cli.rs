@@ -5,7 +5,9 @@ use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
 
 use serde_json::Value;
 
@@ -669,4 +671,104 @@ fn relative_input_paths_are_reported_as_absolute() {
     assert!(reported.starts_with('/') || reported.contains(":/"));
     assert!(!reported.contains('\\'));
     assert!(reported.ends_with("/a.png"));
+}
+
+#[test]
+fn concurrent_modification_reports_inconsistent_with_warning() {
+    // Semi-automatic: a writer thread toggles the file size while `meta` runs.
+    // The invariant is checked on every item that is produced; the test only
+    // claims detection when it actually observes `consistent == false`. If the
+    // race never lands (file cannot be opened for writing, or the filesystem's
+    // mtime granularity is too coarse), the test passes with a note rather than
+    // failing, matching the "may skip" requirement for this case.
+    let dir = TempDir::new();
+
+    // A valid JPEG padded past the 4 KiB detection prefix so the last-byte
+    // toggling never shortens anything the parser reads.
+    let mut bytes = jpeg_with_make("Concurrency");
+    bytes.resize(8192, 0);
+    let path = dir.file("racy.jpg", &bytes);
+    let size = fs::metadata(&path).expect("metadata").len();
+
+    let writer = match fs::OpenOptions::new().write(true).open(&path) {
+        Ok(file) => file,
+        Err(error) => {
+            eprintln!(
+                "note: cannot open fixture for writing ({error}); skipping concurrency check"
+            );
+            return;
+        }
+    };
+
+    let stop = Arc::new(AtomicBool::new(false));
+    let writer_thread = {
+        let stop = Arc::clone(&stop);
+        thread::spawn(move || {
+            let mut grown = false;
+            while !stop.load(Ordering::Relaxed) {
+                let target = if grown { size } else { size + 1 };
+                if writer.set_len(target).is_err() {
+                    break;
+                }
+                grown = !grown;
+            }
+        })
+    };
+
+    let mut observed = false;
+    let mut violation: Option<String> = None;
+    for _ in 0..12 {
+        let output = run([OsStr::new("meta"), path.as_os_str()]);
+        let stdout = stdout_text(&output);
+        // A clean run — success, partial, or a per-file error — still prints a
+        // JSON envelope. Anything else (a panic exits 101 with empty stdout, a
+        // kill leaves no envelope) is a crash while the file was being
+        // modified, and must fail the test rather than be counted as "not
+        // observed" by the skip path below.
+        let Ok(value) = serde_json::from_str::<Value>(&stdout) else {
+            panic!(
+                "image-bench did not print a JSON envelope while the file was modified \
+                 (exit {:?}):\nstdout:\n{stdout}\nstderr:\n{}",
+                output.status.code(),
+                stderr_text(&output)
+            );
+        };
+        let Some(item) = value["data"]["items"]
+            .as_array()
+            .and_then(|items| items.first())
+        else {
+            continue;
+        };
+        let consistent = item["consistent"].as_bool().unwrap_or(true);
+        let warned = value["warnings"]
+            .as_array()
+            .map(|warnings| {
+                warnings
+                    .iter()
+                    .any(|warning| warning["code"] == "FILE_CHANGED_DURING_READ")
+            })
+            .unwrap_or(false);
+        // `consistent` must be exactly the negation of the warning's presence.
+        if (consistent && warned) || (!consistent && !warned) {
+            violation = Some(format!(
+                "consistent={consistent}, FILE_CHANGED_DURING_READ={warned}"
+            ));
+            break;
+        }
+        if !consistent {
+            observed = true;
+            eprintln!("note: observed consistent=false with FILE_CHANGED_DURING_READ");
+            break;
+        }
+    }
+
+    stop.store(true, Ordering::Relaxed);
+    let _ = writer_thread.join();
+
+    if let Some(message) = violation {
+        panic!("consistency flag and warning disagree: {message}");
+    }
+    if !observed {
+        eprintln!("note: concurrent modification not observed in 12 attempts; treated as skipped");
+    }
 }

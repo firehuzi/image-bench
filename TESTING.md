@@ -11,12 +11,12 @@
 ## 2. 结果
 
 ```text
-Linux 沙箱（Rust 1.75 临时副本，属性测试后）: 122 passed; 0 failed
-Linux MSRV（Rust 1.85，属性测试后）: 122 passed; 0 failed
-Windows x64（Rust stable，属性测试后）: 121 passed; 0 failed
+Linux 沙箱（Rust 1.75 临时副本，属性测试后、并发用例前）: 122 passed; 0 failed
+Linux MSRV（Rust 1.85，并发用例后）: 预期 123，待 CI 复核
+Windows x64（Rust stable，并发用例后）: 122 passed; 0 failed
 ```
 
-属性测试（§2.9）加入后，Windows 121 / Linux 122；第二批 7 个 CLI 单测和 2 个 ORF/RW2 回归仍包含在总数中。
+加入真实并发黑盒用例后，Windows 122；Linux 预期 123。该用例在 Windows `--nocapture` 复跑中实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
 
 分布：
 
@@ -33,19 +33,19 @@ Windows x64（Rust stable，属性测试后）: 121 passed; 0 failed
 | core `metadata::mod` | 3 | 无元数据格式的 reason 与无警告、警告码去重、JPEG 容器与 EXIF 组合 |
 | core `models` | 6 | 信封字段形状、usage error、未知项 null 字段、EXIF 省略语义、metadata.supported=false、text 对象 |
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
-| CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
+| CLI 黑盒（`crates/cli/tests/cli.rs`） | 26（Linux，预期）/ 25（Windows） | 见 §3 |
 
-core 合计 73；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；加 6 个属性测试后总计 **Linux 122、Windows 121**（§2.9）。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 73；CLI 合计 44（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 43（Windows）；加 6 个属性测试后总计 **Linux 预期 123、Windows 122**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
 ### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
 
-- `cargo test --workspace`：exit 0，**121 passed / 0 failed**（core 单元 73 + 属性 6、CLI 单元 18、CLI 黑盒 24）。
+- `cargo test --workspace`：exit 0，**122 passed / 0 failed**（core 单元 73 + 属性 6、CLI 单元 18、CLI 黑盒 25）。
 - `RUSTFLAGS="-D warnings" cargo test --workspace`：exit 0，无 rustc warning。第一次运行有 2 条 manifest 警告：
   - `workspace.package.authors` 未被任何成员继承；
   - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
-  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。属性测试批次复跑为 **121 passed / exit 0**，无警告。
+  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。并发用例批次复跑为 **122 passed / exit 0**，无警告。
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
 - `cargo audit`：当时未安装；2026-12-05 已补跑，见 §2.8（32 个依赖，0 vulnerabilities / 0 warnings）。
 - MSRV：原声明 1.80 不成立 —— `Cargo.lock` 为 v4（Cargo 1.83+ 才稳定读取），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 的 `rust-version = "1.85"`（edition 2024）。`Cargo.toml` 已改为 1.85；CI run #3 的 `msrv` job 使用 Rust 1.85.0 与 `--locked`，Linux 106 passed。
@@ -67,7 +67,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 产物与哈希：
   - `target/identify.json`（110,349 B）`f1a89205ad910ac024d7760eb1e258d6cb78026b83e24b4df43dece19fc63edd`
   - `target/meta.json`（205,279 B）`26dbfb7ad023c1298f7502a25b8d606044ef0578067d3185a6ad01f3b1ff5f52`
-- **局限：** 语料只有 JPEG，未覆盖 PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW；没有损坏或头部截断的真实样本；没有扩展名造假；没有无元数据格式；`LINK_SKIPPED = 0`，Windows 重解析点 / junction 分支仍未被真实触发；未做并发修改与 `FILE_CHANGED_DURING_READ` 实测。
+- **局限：** 语料只有 JPEG，未覆盖 PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW；没有损坏或头部截断的真实样本；没有扩展名造假；没有无元数据格式；`LINK_SKIPPED = 0`，Windows 重解析点 / junction 分支仍未被真实触发；真实语料上未做并发修改与 `FILE_CHANGED_DURING_READ` 实测（合成并发用例见 §3）。
 
 ### 2.3 GitHub Actions（2026-12-05）
 
@@ -87,7 +87,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - [CI run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)：ORF/RW2 修复后 `rust`、`msrv`、`versions` 三个 job 全绿
   - `rust`（`windows-latest`）：18 + 24 + 73 = **115 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 = **116 passed**
-- [CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)：加入 Skill 验证脚本后 `rust`、`msrv`、`versions` 三个 job 全绿；PowerShell 的 174 项 Skill 检查仍为宿主运行，尚未接入 CI。
+- [CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)：加入 Skill 验证脚本后 `rust`、`msrv`、`versions` 三个 job 全绿；PowerShell 的 174 项 Skill 检查当时仍为宿主运行（2026-12-05 起已并入 `rust` job，见 §2.10）。
 - [CI run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)：加入每周审计 workflow 后，常规 `rust`、`msrv`、`versions` 全绿。
 - [CI run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237)：属性测试 + fuzz target 提交后，`rust`、`msrv`、`versions` 全绿
   - `rust`（`windows-latest`）：18 + 24 + 73 + 6 = **121 passed**
@@ -100,7 +100,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - `schema/identify-v1.json`、`schema/meta-v1.json`（Draft 2020-12）用 `jsonschema` 4.26 校验通过。
 - 输入是 `target/identify.json`（`data.count = 355`，含 1 个 `IO_ERROR` 的 partial 信封）与 `target/meta.json`（`data.count = 356`）；信封按 `schema/envelope-v1.json`、`data` 按对应 item schema 分别校验。
 - 反例：给 identify item 加未知字段、把 meta item 的 `supported` 改成 `false` 同时保留段对象，两者都被拒绝，说明 schema 不是空壳。
-- **未进 CI**：仓库里没有提交样例输出，CI 也没有跑 CLI 后再校验的步骤。
+- **CI（2026-12-05 起）：** `rust` job 在 Windows 上构建 CLI、生成夹具后运行 `verify-fixtures.ps1` / `verify-skill.ps1`，schema 校验实际执行并要求 `Skips: 0`（§2.10）。仓库仍不提交样例输出。
 
 ### 2.5 一致性与元数据兜底（Phase 5 第二批，CLI 单元测试）
 
@@ -165,9 +165,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 **属性测试：** `crates/bench-core/tests/properties.rs`，不引入属性测试依赖；用 SplitMix64 加签名种子变异，6 个测试各 2048 例（固定种子，失败信息带 case 序号与十六进制前缀）：detection 自洽、已知签名追加任意后缀不改变格式、`read_at` 不越界且不超预算、header / metadata 解析不 panic 且错误码受控、扩展名匹配大小写不敏感且总是有结论。
 
-- Rust 1.85 + `cargo test --workspace --locked`：**122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）。
-- Rust 1.75 临时副本（钉旧依赖）：同样 **122 passed**；`RUSTFLAGS="-D warnings"` 干净。
-- Windows 宿主：**121 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 122 已由 CI run #16 复核。
+- 属性测试批次（并发用例前）Rust 1.85 + `cargo test --workspace --locked`：**122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）。
+- 属性测试批次（并发用例前）Rust 1.75 临时副本：同样 **122 passed**；`RUSTFLAGS="-D warnings"` 干净。
+- 并发用例批次 Windows 宿主：**122 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 123 待 CI 复核。
 
 **fuzz：** `fuzz/` 是独立 crate（根 `Cargo.toml` 用 `exclude = ["fuzz"]` 排除），`fuzz/Cargo.lock` 一并提交。两个 target：`detect_header`（detect + parse_header）与 `metadata`（metadata::scan），均以 `target/fixtures` 为种子语料。
 
@@ -179,6 +179,18 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 **常态运行（每周 CI，2026-12-05）：** `.github/workflows/fuzz.yml`，每周一 `03:37 UTC` 定时 + `workflow_dispatch` 手动触发（`max_total_time` 输入可调每 target 秒数，默认 300）。`ubuntu-latest` + nightly + `cargo-fuzz 0.12.0`，依次跑 `detect_header`、`metadata`；失败时把 `fuzz/artifacts/` 作为 `fuzz-artifacts` 上传后 job 失败。它**不阻塞 push/PR**（与 `audit.yml` 同一定位），失败通知走 GitHub 的计划工作流失败提醒，不另开 issue。CI 种子语料从空开始（`fuzz/corpus` 未提交），因此每周覆盖取决于 libFuzzer 自生成输入，不等同于本地带 `target/fixtures` 种子的运行。**边界：每周限时运行仍是短时 fuzz，只是换成由 CI 定时跑；不构成持续 fuzz，也不改变「未证明不 panic」的结论。**
 
 **手动 dispatch 验证（2026-12-05）：** 第一轮在安装阶段失败，原因是 `cargo-fuzz 0.12.0` 被 nightly 编译，其旧依赖 `rustix 0.36.5` 与当前 nightly 不兼容；workflow 改为 `cargo +stable install cargo-fuzz --version 0.12.0 --locked`。[run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 成功：两个 target 各以 `max_total_time=10` 运行，`detect_header` 733,224 runs、`metadata` 607,540 runs，各约 11 秒、无 crash。该短跑证明 workflow 可执行，不替代每周默认 300 秒或持续 fuzz。
+
+### 2.10 夹具 / Skill 验证接入 CI（2026-12-05）
+
+这两份 PowerShell 验证原先只在 Windows 宿主机手工跑。2026-12-05 起并入 `.github/workflows/ci.yml` 的 `rust` job（`windows-latest`，push / PR 阻塞）：
+
+1. `actions/setup-python@v5` + `python -m pip install "jsonschema>=4"`，确保 schema 校验真的执行，不落到 skip 分支。
+2. `cargo build --workspace` 产出 `target/debug/image-bench.exe`（脚本默认优先 release，其次 debug）。
+3. `scripts/make-fixtures.ps1` 生成 52 个夹具到 `target/fixtures`（gitignored）。
+4. `scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 用 Windows PowerShell 5.1（`shell: powershell`）执行；输出重定向到 `target/verify-fixtures.log` / `target/verify-skill.log`。
+5. 脚本退出码非 0 时步骤失败，并额外要求日志含 `Skips: 0`——schema 被跳过也判失败，避免「绿但没校验」。失败时上传两份日志为 `verification-logs`。
+
+**边界：** 这是合成夹具 + 文档断言的自动化，不增加真实语料覆盖；真实非 JPEG / RAW、并发修改、无权限输入仍未跑。**CI 首次运行尚未发生**，接入是否成功待 next push 的 run 确认。
 
 ## 3. Phase 3 黑盒覆盖
 
@@ -207,8 +219,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - PNG `tEXt`：`text.state = parsed`、`entries.Software` 读出。
 - 空目录：`success`、`count = 0`。
 - 相对输入：输出为绝对路径、正斜杠。
+- **真实并发修改（2026-12-05 新增，半自动）：** `concurrent_modification_reports_inconsistent_with_warning` 在 `meta` 读取期间用后台线程把文件大小在 `S` / `S+1` 间切换，逐次断言 `consistent` 与 `FILE_CHANGED_DURING_READ` 互斥（即 `consistent == !warned`）。若 12 次内未观察到竞态（文件不可写，或 mtime 粒度太粗），测试打印说明后跳过，不判失败；命中时打印 `note: observed consistent=false with FILE_CHANGED_DURING_READ`（用 `--nocapture` 可见）；但若子进程没有打印 JSON 信封（如 panic 的 101、被信号杀死），直接判失败，不会被当成「未观察到」。**Windows 宿主已实际命中并观察到上述提示，单测通过。**
 
-以上 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除，实际执行 24 个。
+以上原有 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除。新增并发用例后，Windows 实际执行 25 个；Linux 26 个待 CI 复核。
 
 信封另外用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（一次手工运行，未纳入 CI）。
 
@@ -224,15 +237,15 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- 属性测试加入后：Windows 121、Linux MSRV 122 passed（§2.9）；ORF/RW2 修复前为 Windows 115 / Linux 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- 并发用例加入后：Windows 122 passed；Linux MSRV 预期 123、待 CI 复核。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 122 passed（run #16）。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
-- `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
+- `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），并新增半自动真实并发黑盒用例（§3）；Windows 已实际命中，Linux 留待 CI。未命中时仍允许跳过；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
 - 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
-- item schema 已写（§2.4），由 `verify-fixtures.ps1` / `verify-skill.ps1` 校验；但校验仍在宿主机 PowerShell 脚本内，未成为独立 CI 步骤。
+- item schema 已写（§2.4），由 `verify-fixtures.ps1` / `verify-skill.ps1` 校验；校验随 `rust` job 在 CI 执行（§2.10），但仍内嵌在 PowerShell 脚本里，不是单独步骤。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
 - 未构建 release、未做静态 CRT 检查、未发布。
