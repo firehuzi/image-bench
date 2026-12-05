@@ -175,6 +175,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - `metadata`：**200,000 runs / 5 s / 无 crash**，cov 1592。
 - 结论边界：这是短时定向 fuzz，不是持续运行；「20 万次无 crash」不等于「已证明」。
 
+**常态运行（每周 CI，2026-12-05）：** `.github/workflows/fuzz.yml`，每周一 `03:37 UTC` 定时 + `workflow_dispatch` 手动触发（`max_total_time` 输入可调每 target 秒数，默认 300）。`ubuntu-latest` + nightly + `cargo-fuzz 0.12.0`，依次跑 `detect_header`、`metadata`；失败时把 `fuzz/artifacts/` 作为 `fuzz-artifacts` 上传后 job 失败。它**不阻塞 push/PR**（与 `audit.yml` 同一定位），失败通知走 GitHub 的计划工作流失败提醒，不另开 issue。CI 种子语料从空开始（`fuzz/corpus` 未提交），因此每周覆盖取决于 libFuzzer 自生成输入，不等同于本地带 `target/fixtures` 种子的运行。**边界：每周限时运行仍是短时 fuzz，只是换成由 CI 定时跑；不构成持续 fuzz，也不改变「未证明不 panic」的结论。**
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。
@@ -224,10 +226,10 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
-- 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；但 fuzz 是短时定向运行、未接入 CI，也不是持续 fuzz。「跑过 20 万次」不等于「已证明」。
+- 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
-- item schema 已写（§2.4），但只在本地手工校验过一次，未进 CI / 脚本。
+- item schema 已写（§2.4），由 `verify-fixtures.ps1` / `verify-skill.ps1` 校验；但校验仍在宿主机 PowerShell 脚本内，未成为独立 CI 步骤。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
 - 未构建 release、未做静态 CRT 检查、未发布。

@@ -1,0 +1,61 @@
+name: Fuzz
+
+# Bounded, recurring fuzz run. Not a gate: it never runs on push/PR and does
+# not fail them. Each scheduled run fuzzes both targets for a fixed time.
+# A clean run only widens coverage; it is still not proof of panic-freedom.
+
+on:
+  schedule:
+    - cron: "37 3 * * 1" # Mondays 03:37 UTC, one hour after the audit job
+  workflow_dispatch:
+    inputs:
+      max_total_time:
+        description: "Seconds to fuzz each target"
+        required: false
+        default: "300"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MAX_TOTAL_TIME: ${{ github.event.inputs.max_total_time || '300' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install nightly toolchain
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Cache fuzz build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "fuzz -> target"
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.12.0
+
+      - name: Show tool versions
+        run: |
+          rustc --version
+          cargo fuzz --version
+
+      - name: Fuzz detect_header
+        run: cargo +nightly fuzz run detect_header -- -max_total_time=$MAX_TOTAL_TIME
+
+      - name: Fuzz metadata
+        run: cargo +nightly fuzz run metadata -- -max_total_time=$MAX_TOTAL_TIME
+
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
