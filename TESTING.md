@@ -47,7 +47,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
   - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
   - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。Phase 5 第二批复跑为 **113 passed / exit 0**，无警告。
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
-- `cargo audit`：`cargo-audit` 未安装，跳过；发行前必须补跑。
+- `cargo audit`：当时未安装；2026-12-05 已补跑，见 §2.8（32 个依赖，0 vulnerabilities / 0 warnings）。
 - MSRV：原声明 1.80 不成立 —— `Cargo.lock` 为 v4（Cargo 1.83+ 才稳定读取），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 的 `rust-version = "1.85"`（edition 2024）。`Cargo.toml` 已改为 1.85；CI run #3 的 `msrv` job 使用 Rust 1.85.0 与 `--locked`，Linux 106 passed。
 - 真实照片的 `identify` / `meta` 已跑，见 §2.2。
 
@@ -207,7 +207,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
 - 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
-- 未跑 `cargo audit`（宿主机未安装 `cargo-audit`）；`serde_json 1.0.154` 已进入锁文件，发行前必须审计。
+- `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
 - item schema 已写（§2.4），但只在本地手工校验过一次，未进 CI / 脚本。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
