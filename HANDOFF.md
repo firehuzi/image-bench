@@ -201,6 +201,8 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 已完成（2026-12-05）：新增半自动无权限黑盒用例 `unreadable_input_reports_permission_denied_or_skips` 与 Windows 路径脚本；Windows 宿主已实际命中 ACL 拒绝分支并达到 123 passed，Linux CI run #25 达到 124 passed。Windows 路径脚本为 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL，结果见 TESTING §5.1。
 - 待做：性能实测；在具备符号链接与 SMB 权限的环境补测两个 `SKIP`；补真实非 JPEG / RAW 语料。
 
+**Phase 6 — 发布：** 清单草稿见 `docs/RELEASE_CHECKLIST.md`（2026-12-05 起草，未执行）；已定 `tool.json` 发布态用既有值 `released`，首个 GitHub Release 先标 pre-release。当前宿主没有可用的 Windows 干净环境；WSL / Docker Linux 容器不能替代，需另一台 Windows 机器或独立 VM。
+
 ## 7. 已知问题 / 明确缺口
 
 - 加入属性测试后，run #16 当时为 Windows stable 121、Linux MSRV 122；加入并发用例后 run #21 为 Windows 122、Linux MSRV 123；无权限用例后 run #25 为 Windows 123、Linux MSRV 124。**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = "1.85"`、edition 2024，所以 1.80 / 1.83 都不成立）。PA-12 已修但只有合成 ORF/RW2 样本，真实 RAW 未测。`is_reparse_point` 的 Windows 分支与 junction 已由脚本实际命中；长路径 ≤260 通过，>260 仅记录，文件符号链接与 UNC 因权限不足跳过。
