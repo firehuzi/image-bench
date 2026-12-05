@@ -88,6 +88,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
   - `rust`（`windows-latest`）：18 + 24 + 73 = **115 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 = **116 passed**
 - [CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)：加入 Skill 验证脚本后 `rust`、`msrv`、`versions` 三个 job 全绿；PowerShell 的 174 项 Skill 检查仍为宿主运行，尚未接入 CI。
+- [CI run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)：加入每周审计 workflow 后，常规 `rust`、`msrv`、`versions` 全绿。
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -153,6 +154,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 日志：`target/cargo-audit.log`（gitignored）
 
 审计不阻塞常规 push/PR，改为独立的每周定时 workflow：`.github/workflows/audit.yml`，每周一 `02:23 UTC` 运行 `rustsec/audit-check@v2.0.0`，并支持 `workflow_dispatch` 手动触发。
+
+手动触发验证：[Dependency audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979)，`rustsec` job 成功。
 
 ## 3. Phase 3 黑盒覆盖
 

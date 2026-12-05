@@ -18,7 +18,7 @@
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 114 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`rust` 为 Windows 115 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 116 passed。未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346) 的 `rust`、`msrv`、`versions` 三个 job 均成功；独立 Dependency audit workflow 手动 run #1 也成功。`rust` 为 Windows 115 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 116 passed。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 

@@ -4,7 +4,7 @@ Image Bench 是 Micro Tools Lab（刃研社旗下）的图片文件检测与元�
 
 **承诺：** 按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。
 
-**状态：** Phase 4（2026-12-05），Phase 5 进行中。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）；`scripts/make-fixtures.ps1` 生成 52 个最小夹具，`scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 做 CLI、Skill、schema 与只读断言。测试：Windows x64 115 个通过，Linux MSRV（Rust 1.85）116 个通过；CI run #11 三个 job 全绿。宿主 PowerShell 5.1 下：夹具验证 **210/210**，Skill 工作流验证 **174/174**；cargo-audit 0.23.0 扫描 32 个依赖，**0 vulnerabilities / 0 warnings**。**MSRV 1.85 已验证；fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+**状态：** Phase 4（2026-12-05），Phase 5 进行中。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）；`scripts/make-fixtures.ps1` 生成 52 个最小夹具，`scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 做 CLI、Skill、schema 与只读断言。测试：Windows x64 115 个通过，Linux MSRV（Rust 1.85）116 个通过；CI run #13 三个 job 全绿。宿主 PowerShell 5.1 下：夹具验证 **210/210**，Skill 工作流验证 **174/174**；cargo-audit 0.23.0 扫描 32 个依赖，**0 vulnerabilities / 0 warnings**，审计 workflow 手动触发 run #1 也已成功。**MSRV 1.85 已验证；fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
 
 ## 命令
 
