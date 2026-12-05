@@ -11,13 +11,13 @@
 
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
-- **测试：Linux 沙箱 107 passed**（core 71、CLI 单元 11、CLI 黑盒 25；Phase 5 新增 PA-11 回归用例）；Windows 上一轮 105，本轮改动后待 CI 复跑（预期 106，差 1 个 `#[cfg(unix)]` 用例）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **测试：Windows stable 106 passed，Linux MSRV 107 passed**（core 71、CLI 单元 11、黑盒 Windows 24 / Linux 25；Phase 5 新增 PA-11 回归用例）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
 - **Phase 5 已关闭三项：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）。
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
-- Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 106 passed。fuzz 仍未验证；其它格式仍无真实样本。
+- Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 107 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 未在宿主机上按真实 CLI 输出跑过**；`verify-skill.ps1` 未写，Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #3](https://github.com/firehuzi/image-bench/actions/runs/47474323568) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 共 106 passed。未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #5](https://github.com/firehuzi/image-bench/actions/runs/47475738215) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`rust` 为 Windows 106 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 107 passed。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE4_ACCEPTED.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
@@ -93,7 +93,7 @@ image-bench/
 ├── schema/meta-v1.json            # meta 的 data schema（Phase 5）
 ├── scripts/check-versions.mjs
 ├── .github/workflows/ci.yml
-├── TESTING.md                     # ★ 测试记录（Linux 沙箱 107；Windows 待复跑）
+├── TESTING.md                     # ★ 测试记录（Windows 106；Linux MSRV 107）
 ├── HANDOFF.md                     # 本文件
 └── README.md
 ```
@@ -112,7 +112,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 ## 4. 验证记录
 
 - **Linux 沙箱（Phase 5 改动后，Rust 1.75 临时副本）：** `cargo test --workspace` **107 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。副本另把 `rust-version` 降到 1.75 才能用该工具链。
-- **Windows x64 宿主机（cargo / rustc 1.100.1）：** 上一轮 `cargo test --workspace` **105 passed / 0 failed**（core 70、CLI 单元 11、CLI 黑盒 24）；Phase 5 改动后尚未在宿主机 / CI 复跑（预期 106）。
+- **Windows x64 宿主机（cargo / rustc 1.100.1，Phase 5 改动后）：** `cargo test --workspace` **106 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` 同样通过。CI run #5 在 Windows 复核为 106 passed。
 - **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。未进 CI。
 - 宿主机 `--version` → `image-bench 0.1.0`，exit 0；`Cargo.lock` 已刷新，`serde_json 1.0.154`。原始日志 `target/host-acceptance.txt`（gitignored）。
 - 宿主机 cargo 第一次打印 2 条 manifest 警告（`authors` / `rust-version` 未继承）；给两个成员补 `*.workspace = true` 后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
@@ -158,11 +158,11 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 **宿主机验收（部分已完成，2026-12-05）：**
 
-1. 已完成：`cargo test --workspace`（Windows 105）、`RUSTFLAGS="-D warnings"`、`--version`、锁文件刷新。
+1. 已完成：`cargo test --workspace`（Windows 106）、`RUSTFLAGS="-D warnings"`、`--version`、锁文件刷新。
 2. 已完成：成员继承 `authors` / `rust-version` 后复跑，警告消失、105 passed、exit 0。
 3. 已完成：356 张真实 JPEG 跑通；`identify` 1 项 OneDrive 瞬时错误、`meta` 全成。其它格式与损坏样本仍缺。
 4. 装 `cargo-audit` 并跑 `cargo audit`；记录 `serde_json 1.0.154` 的审计结果。
-5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked` 首跑通过，Linux 106 passed。
+5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked`，Phase 5 改动后 Linux 107 passed。
 6. 已完成：`git init -b main`、首次提交 `949977a`、私有 GitHub 仓库与 CI run #1（`rust` / `versions` 全绿）。
 
 **Phase 4 — Agent Skill（已完成，待宿主机复核）：**
@@ -179,7 +179,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 ## 7. 已知问题 / 明确缺口
 
-- Windows x64 与 stable 1.100.1 已构建并跑通 105 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 当时跑出 106 passed（Phase 5 改动后待复跑，预期 107）。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
+- Windows x64 与 stable 1.100.1 已构建并跑通 106 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 跑出 107 passed。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
 - 无 fuzz / 属性测试；真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；「未 panic」仍仅为静态与现有用例结论。
 - `FILE_CHANGED_DURING_READ` 实现存在但无自动测试。
 - 无权限输入未测（沙箱高权限）。
