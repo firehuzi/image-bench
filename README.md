@@ -4,7 +4,7 @@ Image Bench 是 Micro Tools Lab（刃研社旗下）的图片文件检测与元�
 
 **承诺：** 按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。
 
-**状态：** Phase 4（2026-12-05）。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪。测试：Windows x64（Rust 1.100.1）105 个通过，Linux 沙箱 106 个通过（差 1 个 `#[cfg(unix)]` 符号链接用例）。私有仓库首次 CI run #1 的 Windows `rust` 与 `versions` job 均通过。**MSRV 1.80 与 fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+**状态：** Phase 4（2026-12-05）。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪。测试：Windows x64（Rust 1.100.1）105 个通过，Linux 沙箱 106 个通过（差 1 个 `#[cfg(unix)]` 符号链接用例）。私有仓库首次 CI run #1 的 Windows `rust` 与 `versions` job 均通过。**MSRV 声明为 1.85（CI 有独立 `msrv` job，首跑待确认）；fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
 
 ## 命令
 

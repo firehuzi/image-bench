@@ -6,7 +6,7 @@
 - Phase 3（2026-12-05）：同一沙箱与工具链，副本 `/tmp/bench-p3` 另把 `clap` 钉 `4.4.18`、`serde` 钉 `1.0.197`、`serde_json` 钉 `1.0.114`，仅为 1.75 可编译。**仓库声明不变**：`thiserror = "2"`、`clap = "4"`、`serde = "1"`、`serde_json = "1"`。
 - **宿主机验收（2026-12-05）：** Windows 11 x64，cargo 1.100.1、rustc 1.100.1。`Cargo.lock` 已刷新，`serde_json = 1.0.154`（同时加入 itoa 1.0.19、memchr 2.8.3、zmij 1.0.23）。原始日志 `target/host-acceptance.txt`（gitignored）。
 - 沙箱三轮与宿主机两轮均在 `RUSTFLAGS="-D warnings"` 下跑过，**无 rustc warning**。宿主第一次运行有 2 条 manifest 警告（`workspace.package.authors` / `rust-version` 未被成员继承）；给两个成员补继承后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
-- 未在 MSRV 1.80 上运行；真实图片语料已跑（§2.2）。
+- MSRV 见 §2.3：声明已由 1.80 改为 1.85，尚未在 1.85 工具链上跑过；真实图片语料已跑（§2.2）。
 
 ## 2. 结果
 
@@ -43,6 +43,7 @@ core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35�
   - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。**复跑结果：警告消失，仍为 105 passed / exit 0**（`target/host-acceptance-rerun.txt`）。
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
 - `cargo audit`：`cargo-audit` 未安装，跳过；发行前必须补跑。
+- MSRV：原声明 1.80 不成立 —— `Cargo.lock` 为 v4（Cargo 1.83+ 才稳定读取），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 的 `rust-version = "1.85"`（edition 2024）。已把 `Cargo.toml` 的 `rust-version` 改为 1.85，并加 CI `msrv` job；**尚未在 1.85 工具链上跑过**。
 - 真实照片的 `identify` / `meta` 已跑，见 §2.2。
 
 ### 2.2 真实语料验收（2026-12-05）
@@ -70,7 +71,8 @@ core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35�
 - [CI run #1](https://github.com/firehuzi/image-bench/actions/runs/47470155037)：成功
   - `rust`（`windows-latest`）：11 + 24 + 70 = **105 passed**；`RUSTFLAGS=-D warnings` 通过；两个 `cargo tree` 检查实际执行并通过
   - `versions`（`ubuntu-latest`）：`OK: 2 declarations agree on 0.1.0.`
-- 当前 CI 只覆盖 Windows stable；Linux 的 `#[cfg(unix)]` 用例没有进入 CI，`cargo test` 也尚未加 `--locked`。
+- `msrv`（`ubuntu-latest`，Rust 1.85.0）：**新增，尚未首跑**；`cargo test --workspace --locked`。它同时把 Linux 的 `#[cfg(unix)]` 用例带进 CI。
+- Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ## 3. Phase 3 黑盒覆盖
 
@@ -117,7 +119,7 @@ core 合计 70；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35�
 ## 5. 未覆盖 / 已知缺口
 
 - Windows x64 已构建并跑通 105 个测试（Rust 1.100.1）；但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
-- **MSRV 1.80 未验证**；宿主机用的是 stable 1.100.1。成员继承修复后，cargo 会实际执行 `rust-version = "1.80"`，但尚未在 1.80 工具链上跑过。另外当前 `Cargo.lock` 的 `version = 4` 需要 Cargo 1.83 才能稳定读取，因此 1.80 与当前锁文件不兼容；不能写成“1.80 已验证”。
+- **MSRV 声明为 1.85，尚未验证**；宿主机用的是 stable 1.100.1。原因：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 已加 `msrv` job（1.85.0 + `--locked`），首跑通过前不能写成“1.85 已验证”。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。夹具仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体未覆盖。
 - `FILE_CHANGED_DURING_READ` 已实现但无自动化用例（需要读取期间并发修改，结果不稳定）。
 - 无权限输入未测（沙箱以高权限运行）。
