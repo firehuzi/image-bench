@@ -185,6 +185,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 **手动 dispatch 验证（2026-12-05）：** 第一轮在安装阶段失败，原因是 `cargo-fuzz 0.12.0` 被 nightly 编译，其旧依赖 `rustix 0.36.5` 与当前 nightly 不兼容；workflow 改为 `cargo +stable install cargo-fuzz --version 0.12.0 --locked`。[run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 成功：两个 target 各以 `max_total_time=10` 运行，`detect_header` 733,224 runs、`metadata` 607,540 runs，各约 11 秒、无 crash。该短跑证明 workflow 可执行，不替代每周默认 300 秒或持续 fuzz。
 
+**默认 300 秒 dispatch 验证（2026-12-05，[run #3](https://github.com/firehuzi/image-bench/actions/runs/47501701428)）：** `workflow_dispatch` 不填输入，实际环境为 `MAX_TOTAL_TIME=300`；工具版本为 rustc `1.102.0-nightly (61893d563 2026-12-04)`、`cargo-fuzz 0.12.0`。两个 target 的命令行均显示 `-max_total_time=300`：`detect_header` 完成 16,753,845 runs in 301 second(s)，`metadata` 完成 12,185,142 runs in 301 second(s)。整个 job 绿色，耗时 10m31s，进度显示 `Upload crash artifacts` 被跳过；API 查询该 run 的 artifacts 为 0。该次验证的是 dispatch 默认值路径，不等同于定时事件没有 `inputs` 时的 `|| '300'` 兜底；定时触发仍以周一首跑为准。CI 仍从空 corpus 开始，短时无 crash 不等于持续 fuzz 或“已证明不 panic”。
+
 ### 2.10 夹具 / Skill 验证接入 CI（2026-12-05）
 
 这两份 PowerShell 验证原先只在 Windows 宿主机手工跑。2026-12-05 起并入 `.github/workflows/ci.yml` 的 `rust` job（`windows-latest`，push / PR 阻塞）：

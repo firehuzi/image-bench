@@ -4,7 +4,7 @@
 **项目：** `D:\Projects\MicroToolsLab\image-bench`（Micro Tools Lab / 刃研社）
 **规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
-**状态：** Phase 0–4 完成；Phase 5（QA）本批收尾完成——fuzz 每周 CI 已提交并手动验证；夹具 / Skill 验证已接入 CI 并在 run #21 全绿；真实并发黑盒用例已由 Windows 宿主命中、由 Windows / Linux CI 计数复核。Phase 6（发布）未开始。
+**状态：** Phase 0–4 完成；Phase 5（QA）本批收尾完成——fuzz 每周 CI 已提交，10 秒冒烟与默认 300 秒 dispatch 均已验证；夹具 / Skill 验证已接入 CI 并在 run #21 全绿；真实并发黑盒用例已由 Windows 宿主命中、由 Windows / Linux CI 计数复核。Phase 6（发布）未开始。
 **功能提交：** `8267b5d`（新增 fuzz workflow）、`35aa5bb`（cargo-fuzz 改用 stable 构建）、`776cbb0`（结果文档）、`aa47330`（夹具 / Skill 进 CI 与真实并发用例）。
 **文档状态：** 本文件与三份主文档随功能提交后做一次纯文档校准；长期状态仍以 `HANDOFF.md` 为准。
 **取代：** `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_PROPERTY_FUZZ.md`。长期状态仍以 `HANDOFF.md` 为准。
@@ -15,7 +15,7 @@
 
 ## 0. 30 秒状态
 
-- **fuzz 周 job 已提交并验证：** `.github/workflows/fuzz.yml`，周一 `03:37 UTC` + `workflow_dispatch`，`ubuntu-latest` + nightly 跑 target、**cargo-fuzz 本体用 stable 安装**；[Fuzz run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 成功（两 target 各 10 秒，`detect_header` 733,224 runs、`metadata` 607,540 runs，无 crash）。每周默认 300 秒的计划运行**尚未发生**。
+- **fuzz 周 job 已提交并验证：** `.github/workflows/fuzz.yml`，周一 `03:37 UTC` + `workflow_dispatch`，`ubuntu-latest` + nightly 跑 target、**cargo-fuzz 本体用 stable 安装**；[Fuzz run #2](https://github.com/firehuzi/image-bench/actions/runs/47494691790) 的 10 秒冒烟和 [run #3](https://github.com/firehuzi/image-bench/actions/runs/47501701428) 的默认 300 秒 dispatch 均成功。run #3 中 `detect_header` 16,753,845 runs、`metadata` 12,185,142 runs，各 301 秒，无 artifacts。定时事件无 `inputs` 时的 `|| '300'` 兜底**尚未发生**。
 - **夹具 / Skill 验证已接入 CI：** 并入 `ci.yml` 的 windows `rust` job，装 `jsonschema>=4`，跑 `make-fixtures` / `verify-fixtures` / `verify-skill`，并要求日志含 `Skips: 0`。[CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 中 `rust`、`msrv`、`versions` 全绿；夹具 **210/210**、Skill **174/174**，均 0 failure、0 skip。
 - **真实并发黑盒用例已通过 Windows 宿主：** `concurrent_modification_reports_inconsistent_with_warning`；`--nocapture` 实际打印 `observed consistent=false with FILE_CHANGED_DURING_READ`。
 - **测试计数：** run #21 中 Windows **122 passed**、Linux MSRV **123 passed**（黑盒 Windows 25 / Linux 26）。Linux 普通日志只证明总计数通过，未展示并发用例是否实际命中。
@@ -27,7 +27,7 @@
 1. **fuzz 常态运行定案并落地。** 选「每周限时 CI job」（不选仅本地脚本、不选两者都要）。
    - 新增 `.github/workflows/fuzz.yml`：`schedule` 周一 `03:37 UTC` + `workflow_dispatch`（输入 `max_total_time`，默认 300）。
    - 首次手动 dispatch **失败在安装阶段**：nightly 无法编译 `cargo-fuzz 0.12.0` 的旧依赖 `rustix 0.36.5`。改为 **`cargo +stable install cargo-fuzz --version 0.12.0 --locked`**（工具用 stable 构建，target 仍用 `cargo +nightly fuzz run`）。
-   - 修复后 run #2 成功；失败时上传 `fuzz/artifacts`，不阻塞 push/PR。
+   - 修复后 run #2 的 10 秒冒烟成功；随后 run #3 用 dispatch 默认值跑满 300 秒成功，两个 target 各 301 秒、无 artifacts。失败时上传 `fuzz/artifacts`，不阻塞 push/PR。
    - 提交 `8267b5d` / `35aa5bb` / `776cbb0`；常规 CI run #19 / #20 三 job 全绿。
 2. **夹具 / Skill 验证接入 CI。** 选「并入现有 rust job」，不另开 job（省一次 Windows 构建）。
    - 在 `.github/workflows/ci.yml` 的 `rust` job 追加：`actions/setup-python@v5` + `python -m pip install "jsonschema>=4"`、`cargo build --workspace`、`scripts/make-fixtures.ps1`、`scripts/verify-fixtures.ps1`、`scripts/verify-skill.ps1`。
@@ -81,10 +81,15 @@ HANDOFF.md / README.md / TESTING.md
 Fuzz run #2（手动，max_total_time=10）:
   detect_header  733,224 runs / ~11 s / 无 crash
   metadata       607,540 runs / ~11 s / 无 crash
+Fuzz run #3（workflow_dispatch 默认值，max_total_time=300）:
+  rustc 1.102.0-nightly (61893d563 2026-12-04) / cargo-fuzz 0.12.0
+  detect_header  16,753,845 runs / 301 s / 无 crash
+  metadata       12,185,142 runs / 301 s / 无 crash
+  job 10m31s / success / artifacts 0
 首次 dispatch（run #1）失败：nightly 编译 cargo-fuzz 0.12.0 的 rustix 0.36.5 失败。
 修复：cargo +stable install cargo-fuzz --version 0.12.0 --locked
 常规 CI run #19（rust / msrv / versions）与文档后的 run #20 全绿。
-每周一 03:37 UTC 的 300 秒计划运行尚未发生。
+dispatch 默认 300 秒已由 run #3 验证；定时事件的 `|| '300'` 兜底仍待周一实测。
 ```
 
 **夹具 / Skill（宿主与 CI 均已验证）**
@@ -114,7 +119,7 @@ Windows 与 Linux CI 的总计数均包含该用例并通过；Linux 普通日�
 ## 5. 已知问题 / 待决
 
 - **并发用例已在 Windows 命中。** `--nocapture` 输出 `note: observed consistent=false with FILE_CHANGED_DURING_READ`；Linux CI 总计数为 123，但普通日志未证明命中。
-- **fuzz 仍是每周限时短跑**，从空 corpus 开始；不是持续 fuzz，不能写成「已证明不 panic」。
+- **fuzz 仍是每周限时短跑**，从空 corpus 开始；dispatch 默认 300 秒已验证，但定时事件兜底尚未发生。不是持续 fuzz，不能写成「已证明不 panic」。
 - **CLI 的 limit 兜底从 core 不可达**（防御性代码），去留未定。
 - **SPEC §6.2 与实现差异：** SPEC 说 TIFF-based RAW 分流是 `heuristic`；实现只对 SVG 返回 `heuristic`，CR2 / ORF / RW2 报 `certain`。待决定改 SPEC 措辞还是改实现。
 - **真实语料只有 356 张 JPEG**；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本；ORF/RW2 只有合成最小样本。
@@ -122,7 +127,7 @@ Windows 与 Linux CI 的总计数均包含该用例并通过；Linux 普通日�
 
 ## 6. 下一步（按顺序）
 
-1. **fuzz 第一次 300 秒计划运行**：手动 dispatch 一次默认时长，或等周一 `03:37 UTC`；确认默认路径和 artifact 配置正常。
+1. **观察定时事件兜底**：等周一 `03:37 UTC` 的 schedule 运行，确认没有 `inputs` 时仍取 300；不要再重复已经通过的 dispatch 默认值验证。
 2. **无权限输入用例**（半自动、允许跳过），以及 Windows 重解析点 / junction / 长路径 / UNC 实测。
 3. **补充真实语料**：至少 PNG / TIFF / WebP / GIF 与损坏样本；真机 ORF/RW2。
 4. **决策收口：** limit 防御分支去留；SPEC §6.2 `heuristic` / `certain` 措辞（改 SPEC 要写修订记录）。
@@ -151,4 +156,4 @@ Windows 与 Linux CI 的总计数均包含该用例并通过；Linux 普通日�
 1. 读 `HANDOFF.md`、`docs/SPEC_V0.1.md`、`TESTING.md`（§2.9–§2.10、§3、§5）、`docs/PARSER_AUDIT.md`（PA-12 / §9）、本文件。
 2. 宿主 `git status --short` 应为干净；`git log` 应包含 `aa47330` 及其后的纯文档校准提交，`main == origin/main`。
 3. [CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 已确认 Windows 122、Linux 123、夹具 210/210、Skill 174/174；不要重做本批 CI 接入。
-4. 从 §6 第 1 步继续（fuzz 300 秒计划运行 / 无权限与重解析点实测）。
+4. dispatch 默认 300 秒已由 Fuzz run #3 验证；从 §6 第 1 步继续（周一 schedule 兜底 / 无权限与重解析点实测）。
