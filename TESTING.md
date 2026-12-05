@@ -11,12 +11,12 @@
 ## 2. 结果
 
 ```text
-Linux 沙箱（Rust 1.75 临时副本，ORF/RW2 修复后）: 116 passed; 0 failed
-Linux MSRV（Rust 1.85，ORF/RW2 修复后）: 116 passed; 0 failed
-Windows x64（Rust stable，ORF/RW2 修复后）: 115 passed; 0 failed
+Linux 沙箱（Rust 1.75 临时副本，属性测试后）: 122 passed; 0 failed
+Linux MSRV（Rust 1.85，属性测试后）: 122 passed; 0 failed
+Windows x64（Rust stable，属性测试后）: 121 passed; 0 failed
 ```
 
-第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。ORF/RW2 修复（§2.6）新增 2 个 core 单测，Windows 115 / Linux MSRV 116 均已复跑。
+属性测试（§2.9）加入后，Windows 121 / Linux 122；第二批 7 个 CLI 单测和 2 个 ORF/RW2 回归仍包含在总数中。
 
 分布：
 
@@ -35,17 +35,17 @@ Windows x64（Rust stable，ORF/RW2 修复后）: 115 passed; 0 failed
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
 | CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
 
-core 合计 73；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 116、Windows 115**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 73；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；加 6 个属性测试后总计 **Linux 122、Windows 121**（§2.9）。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
 ### 2.1 宿主机验收（Windows 11 x64，cargo / rustc 1.100.1，2026-12-05）
 
-- `cargo test --workspace`：exit 0，**113 passed / 0 failed**（core 71、CLI 单元 18、CLI 黑盒 24）。
+- `cargo test --workspace`：exit 0，**121 passed / 0 failed**（core 单元 73 + 属性 6、CLI 单元 18、CLI 黑盒 24）。
 - `RUSTFLAGS="-D warnings" cargo test --workspace`：exit 0，无 rustc warning。第一次运行有 2 条 manifest 警告：
   - `workspace.package.authors` 未被任何成员继承；
   - `workspace.package.rust-version` 未被任何成员继承（意味着 MSRV 1.80 之前并未被 cargo 执行）。
-  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。Phase 5 第二批复跑为 **113 passed / exit 0**，无警告。
+  - 处置：两个成员 crate 的 `[package]` 已补 `authors.workspace = true` 与 `rust-version.workspace = true`。属性测试批次复跑为 **121 passed / exit 0**，无警告。
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0；复跑同样为 exit 0。
 - `cargo audit`：当时未安装；2026-12-05 已补跑，见 §2.8（32 个依赖，0 vulnerabilities / 0 warnings）。
 - MSRV：原声明 1.80 不成立 —— `Cargo.lock` 为 v4（Cargo 1.83+ 才稳定读取），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 的 `rust-version = "1.85"`（edition 2024）。`Cargo.toml` 已改为 1.85；CI run #3 的 `msrv` job 使用 Rust 1.85.0 与 `--locked`，Linux 106 passed。
@@ -157,6 +157,21 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 手动触发验证：[Dependency audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979)，`rustsec` job 成功。
 
+### 2.9 属性测试与 fuzz target（2026-12-05，Linux 沙箱）
+
+**属性测试：** `crates/bench-core/tests/properties.rs`，不引入属性测试依赖；用 SplitMix64 加签名种子变异，6 个测试各 2048 例（固定种子，失败信息带 case 序号与十六进制前缀）：detection 自洽、已知签名追加任意后缀不改变格式、`read_at` 不越界且不超预算、header / metadata 解析不 panic 且错误码受控、扩展名匹配大小写不敏感且总是有结论。
+
+- Rust 1.85 + `cargo test --workspace --locked`：**122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）。
+- Rust 1.75 临时副本（钉旧依赖）：同样 **122 passed**；`RUSTFLAGS="-D warnings"` 干净。
+- Windows 宿主：**121 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 122 待 CI 复核。
+
+**fuzz：** `fuzz/` 是独立 crate（根 `Cargo.toml` 用 `exclude = ["fuzz"]` 排除），`fuzz/Cargo.lock` 一并提交。两个 target：`detect_header`（detect + parse_header）与 `metadata`（metadata::scan），均以 `target/fixtures` 为种子语料。
+
+- 工具：`cargo-fuzz 0.12.0`；沙箱用稳定版 1.85 + `RUSTC_BOOTSTRAP=1` 启用 `-Zsanitizer=address`（二进制确认链接 AddressSanitizer，`__asan` 符号 525 个）。标准路径仍是 `cargo +nightly fuzz run <target>`。fuzz 只在该 sanitizer 可用的 Linux 上跑；Windows MSVC 目标不支持 `-Zsanitizer=address`，宿主需用 WSL 或 CI。
+- `detect_header`：**200,000 runs / 2 s / 无 crash**，cov 1158。
+- `metadata`：**200,000 runs / 5 s / 无 crash**，cov 1592。
+- 结论边界：这是短时定向 fuzz，不是持续运行；「20 万次无 crash」不等于「已证明」。
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。
@@ -201,12 +216,12 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- Windows x64 在 ORF/RW2 修复后跑通 115 个测试（Rust stable），Linux MSRV 跑通 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- 属性测试加入后：Linux MSRV 122 passed，Windows 预期 121（§2.9）；此前 ORF/RW2 修复后为 Windows 115 / Linux 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
-- 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
+- 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；但 fuzz 是短时定向运行、未接入 CI，也不是持续 fuzz。「跑过 20 万次」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
 - CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
 - item schema 已写（§2.4），但只在本地手工校验过一次，未进 CI / 脚本。
