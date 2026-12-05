@@ -1,7 +1,7 @@
 # Image Bench — 会话交接
 
 **日期：** 2026-12-05
-**状态：** Phase 0–4 完成（骨架 / 嗅探与头部 / 元数据 / CLI 接线 / Agent Skill）；Phase 5（QA）进行中（属性测试已在 Windows 与 Linux MSRV 验证，两个 fuzz target 已在 Linux 沙箱跑通，并接入每周限时 CI job）；Phase 6（发布）未开始
+**状态：** Phase 0–4 完成；Phase 5（QA）只剩文件符号链接 / UNC 等环境缺口；Phase 6（发布）进行中——0.1.0 静态 CRT 候选已打包并通过独立 Windows VM 冒烟，tag 与 Release 尚未创建
 **规格：** `docs/SPEC_V0.1.md`（r3，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
 
@@ -18,7 +18,7 @@
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）。属性测试加入后的 run #16 为 Windows 121 / Linux 122；加入并发用例后的当前 run #21 为 Windows 122 / Linux 123。两个 fuzz target 已在 Linux 沙箱各跑 20 万次无 crash，并接入每周限时 CI job（`fuzz.yml`，不阻塞 push/PR）；默认 300 秒 dispatch 已由 Fuzz run #3 实际跑通。其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
 - **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 三个 job 全绿，Dependency audit run #1 与 Fuzz run #2 / [#3](https://github.com/firehuzi/image-bench/actions/runs/47501701428) 也成功。未打 release。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 三个 job 全绿，Dependency audit run #1 与 Fuzz run #2 / [#3](https://github.com/firehuzi/image-bench/actions/runs/47501701428) 也成功。0.1.0 静态 CRT 候选已打包并通过独立 Windows VM 冒烟；尚未打 tag 或创建 Release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_PERMISSION_WINDOWS.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
@@ -136,7 +136,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 - 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次；2026-12-05 起 CI 在合成夹具上跑 schema，真实输出不在 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 文件符号链接与 UNC（当前会话权限不足，脚本记为 `SKIP`）；>260 路径仅有 `RECORD`，不是契约承诺；release 构建。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，`FILE_CHANGED_DURING_READ` 的半自动真实并发黑盒用例也已在 Windows 宿主实际命中。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由 10 秒 run #2 和默认 300 秒 run #3 验证 dispatch 路径，定时事件无 `inputs` 时的兜底仍未实际发生。
+**未验证：** 文件符号链接与 UNC（当前会话权限不足，脚本记为 `SKIP`）；>260 路径仅有 `RECORD`，不是契约承诺；GitHub Release 上传与发布后下载。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，`FILE_CHANGED_DURING_READ` 的半自动真实并发黑盒用例也已在 Windows 宿主实际命中。属性测试已由 Windows 与 Linux MSRV CI 复核；fuzz 已由 10 秒 run #2 和默认 300 秒 run #3 验证 dispatch 路径，定时事件无 `inputs` 时的兜底仍未实际发生。
 
 ## 5. 环境与坑（沙箱）
 
@@ -201,7 +201,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 已完成（2026-12-05）：新增半自动无权限黑盒用例 `unreadable_input_reports_permission_denied_or_skips` 与 Windows 路径脚本；Windows 宿主已实际命中 ACL 拒绝分支并达到 123 passed，Linux CI run #25 达到 124 passed。Windows 路径脚本为 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL，结果见 TESTING §5.1。
 - 待做：性能实测；在具备符号链接与 SMB 权限的环境补测两个 `SKIP`；补真实非 JPEG / RAW 语料。
 
-**Phase 6 — 发布：** 清单草稿见 `docs/RELEASE_CHECKLIST.md`（2026-12-05 起草，未执行）；已定 `tool.json` 发布态用既有值 `released`，首个 GitHub Release 先标 pre-release。当前宿主没有可用的 Windows 干净环境；WSL / Docker Linux 容器不能替代，需另一台 Windows 机器或独立 VM。
+**Phase 6 — 发布：** 清单见 `docs/RELEASE_CHECKLIST.md`；静态 CRT 候选、ZIP、Skill ZIP、SHA256SUMS 和独立 Windows VM 冒烟已完成，详见 TESTING §5.2。发布候选已通过原定 pre-release 门槛；若没有新阻塞，正式 Release 不勾 pre-release。`tool.json` 发布态在发布提交改为既有值 `released`；tag、Release 与上传仍未执行。
 
 ## 7. 已知问题 / 明确缺口
 

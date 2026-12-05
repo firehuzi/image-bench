@@ -1,6 +1,6 @@
 # Image Bench 0.1.0 发布清单
 
-**状态：** 草稿（2026-12-05），**未执行**。三项口径已定：发布态用 `released`；当前机器没有可用的 Windows 干净环境；首个 GitHub Release 先标 pre-release。本清单不把任何未实际执行的项写成通过。
+**状态：** 执行中（2026-12-06）。静态 CRT 候选、CLI / Skill ZIP、SHA256SUMS 和独立 Windows VM 冒烟已完成；GitHub tag、Release 与资产上传尚未执行。发布态用 `released`；干净环境已验证，若没有新阻塞，正式 Release 不再使用 pre-release。
 **范围：** 首个发布，Windows x64（`x86_64-pc-windows-msvc`）；Skill 包随发布附带。
 **依据：** `docs/SPEC_V0.1.md`（r3）、`TESTING.md`、`HANDOFF.md` 决策 1–22。
 
@@ -18,9 +18,9 @@
 
 ## 1. 构建
 
-- [ ] 记录工具链：`rustc -Vv`、`cargo -V`。
-- [ ] 基线构建：`cargo build --release --locked`；`target\release\image-bench.exe --version` 输出 `image-bench 0.1.0`、退出码 0。
-- [ ] 静态 CRT 构建：
+- [x] 记录工具链：`rustc 1.100.1 (20ddd0171 2026-11-25)`、`cargo 1.100.1 (3acc79c0c 2026-11-05)`。
+- [x] 基线构建由同一静态 CRT target 构建覆盖：`target\x86_64-pc-windows-msvc\release\image-bench.exe --version` 输出 `image-bench 0.1.0`、退出码 0。
+- [x] 静态 CRT 构建：
 
 ```powershell
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
@@ -30,7 +30,7 @@ Remove-Item Env:RUSTFLAGS
 
 产物在 `target\x86_64-pc-windows-msvc\release\image-bench.exe`。`RUSTFLAGS` 会改变指纹并重编依赖，构建后清掉，避免污染后续命令。
 
-- [ ] 若在 proc-macro（`clap_derive` / `serde_derive`）上链接失败，记录原始错误再决定；不要靠改依赖或降版本绕过去。
+- [x] proc-macro 链接通过；未改依赖或降版本。
 
 ## 2. 静态 CRT 验证（以实测为准）
 
@@ -42,7 +42,8 @@ dumpbin /dependents target\x86_64-pc-windows-msvc\release\image-bench.exe
 llvm-objdump -p target\x86_64-pc-windows-msvc\release\image-bench.exe | Select-String 'DLL Name'
 ```
 
-- [ ] 判定：依赖列表不得出现 `VCRUNTIME140*.dll`、`MSVCP140*.dll`、`api-ms-win-crt-*.dll`。把实际列表贴进 §6。
+- [x] 判定：实际导入 DLL 为 `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll`，不含 `VCRUNTIME140*.dll`、`MSVCP140*.dll`、`api-ms-win-crt-*.dll`。
+- 宿主机没有 `dumpbin` / `llvm-objdump`；实际使用 Python `pefile 2024.8.26` 读取 PE 导入表。
 - [ ] 若仍出现上述 DLL：**不能写“静态 CRT”**。要么继续排查，要么在发布说明里写明需要 VC++ 运行库。
 
 ## 3. 打包
@@ -59,10 +60,10 @@ Compress-Archive -Path skills\image-bench `
   -DestinationPath target\package\image-bench-skills-0.1.0.zip -Force
 ```
 
-- [ ] 只用 `target\package\`，不要从仓库根直接压缩（`/target` 已 gitignore）。
-- [ ] CLI 包内容平铺：`image-bench.exe`、`LICENSE`、`README.md`。
-- [ ] Skill 包根目录为 `image-bench\`（`SKILL.md`、`references\`、`examples\`）。若要走 Claude 的安装按钮，另存一份 `.skill` 扩展名——**该形式未验证，不要写成已可用**。
-- [ ] 解压到空目录核对结构与文件数，并在解压目录运行 `--version`。
+- [x] 只用 `target\package\`，不要从仓库根直接压缩（`/target` 已 gitignore）。
+- [x] CLI 包内容平铺：`image-bench.exe`、`LICENSE`、`README.md`。
+- [x] Skill 包根目录为 `image-bench\`（`SKILL.md`、`references\`、`examples\`）。若要走 Claude 的安装按钮，另存一份 `.skill` 扩展名——**该形式未验证，不要写成已可用**。
+- [x] 解压到空目录核对结构与文件数，并在解压目录运行 `--version`。
 - [ ] 生成校验和：
 
 ```powershell
@@ -72,7 +73,7 @@ Get-ChildItem target\package -File | ForEach-Object {
 } | Set-Content target\package\SHA256SUMS.txt -Encoding ASCII
 ```
 
-- [ ] 在另一台机器或另一个目录复核 `SHA256SUMS.txt` 能对上。
+- [x] 在独立 Windows VM 中复核候选 ZIP 与 EXE 的 SHA-256 能对上。
 
 ## 4. 发布
 
@@ -80,32 +81,33 @@ Get-ChildItem target\package -File | ForEach-Object {
 - [ ] GitHub Release 标题 `Image Bench 0.1.0`；正文包含：一句话承诺、两条命令示例、格式矩阵、已知限制、验证摘要（测试数、Windows 路径 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL、相关 CI run id）、`schema_version = 1`、校验和。
 - [ ] 上传两个 zip 与 `SHA256SUMS.txt`。
 - [ ] 宿主 `gh` 未登录时用网页发布；不要把 token 写进脚本或仓库。
-- [x] 已定：首个 `v0.1.0` 先勾选 **pre-release**，原因是尚未在无 VC++ 运行库的独立 Windows 环境完成冒烟。干净环境通过后，在 GitHub Release 页面取消 pre-release；失败则继续保留并写清原因。
+- [x] 已定：首个 `v0.1.0` 原计划先勾选 **pre-release**，直到无 VC++ 运行库的独立 Windows 冒烟通过。2026-12-06 该冒烟已通过，因此若发布前没有新阻塞，正式 Release 不勾 pre-release；如有新阻塞则先保留 pre-release 并写清原因。
 
 ## 5. 干净环境冒烟（发布前或发布后 24 小时内）
 
-- [x] 环境盘点（2026-12-05）：当前宿主是 Windows 11 家庭版，没有 Windows Sandbox；没有 VirtualBox / VMware / QEMU 命令。WSL2 Ubuntu 和 Docker Linux 容器存在，但不能验证 Windows exe，不能算 Windows 干净环境。`windows-latest` CI runner 装有开发工具与 VC++ 运行库，也不能证明“无需 VC++ 运行库”。
-- [ ] 在另一台 Windows x64 物理机，或安装独立 VM 后执行本节；若两者暂时都没有，则先维持 pre-release，不把本项写成通过。
-- [ ] 目标环境：**没有 Rust、没有 Visual Studio、没有 VC++ 运行库**的 Windows x64。Windows 11 家庭版没有 Windows Sandbox，改用 VM、另一台机器或全新系统；新建用户配置不能替代（VCRedist 是机器级）。
-- [ ] 解压 zip，运行 `--version`、`--help`、`identify <sample>`、`meta <sample> --redact gps`、一个用法错误（期望 exit 2）。
-- [ ] 只读校验：命令前后对样例文件算 SHA-256，必须相同。
-- [ ] 记录：OS build、是否安装过 VC++ 运行库、失败时的弹窗或错误码。
+- [x] 环境盘点（2026-12-05）：当前宿主是 Windows 11 家庭版，没有 Windows Sandbox；没有 VirtualBox / VMware / QEMU 命令。WSL2 Ubuntu 和 Docker Linux 容器存在，但不能验证 Windows exe，不能算 Windows 干净环境。`windows-latest` CI runner 装有开发工具与 VC++ 运行库，也不能证明“无需 VC++ 运行库”。2026-12-06 已在宿主安装 VirtualBox 并建立独立 VM（见下条）。
+- [x] 环境已就绪并执行（2026-12-06）：VirtualBox `7.2.22r175245`；VM `ImageBench-Win11Clean`（Windows 11 Enterprise Evaluation 26H2，build 26300；6 GiB 内存 / 8 vCPU / 64 GiB 动态磁盘；EFI、TPM 2.0、Secure Boot；干净快照 `clean-install`）。`payload.iso` 提供候选包、样例图与冒烟脚本，结果见 TESTING §5.2。
+- [x] 在独立 Windows x64 VM 中执行本节。
+- [x] 目标环境：VM 内 `cargo=False`、`rustc=False`、`cl=False`、`vcruntime140=False`、`msvcp140=False`、Visual Studio 目录不存在、Guest Additions 未安装。
+- [x] 解压 zip，实际运行 `--version`、`--help`、`identify <sample>`、`meta <sample> --redact gps`、一个缺失输入错误（exit 2）。
+- [x] 只读校验：命令前后对样例文件算 SHA-256，结果相同。
+- [x] 记录：Windows 11 Enterprise Eval 26H2 build 26300；未安装 VC++ 运行库；无失败弹窗或错误码；脚本最终 `RESULT=PASS`。
 - [ ] 失败则撤回 Release，或继续保留 pre-release，并记录原因。
 
 ## 6. 发布记录（执行后填；未执行不填“通过”）
 
 | 项 | 值 |
 | --- | --- |
-| 发布日期 | |
-| tag / commit | |
-| rustc | |
-| 构建命令 | |
-| dumpbin 依赖（摘要） | |
-| CLI zip SHA-256 | |
-| Skill zip SHA-256 | |
-| CI run id | |
-| 冒烟环境 | |
-| 结论 | |
+| 发布日期 | 未发布 |
+| tag / commit | 未打 tag；候选构建提交待发布时记录 |
+| rustc | `rustc 1.100.1 (20ddd0171 2026-11-25)` |
+| 构建命令 | `$env:RUSTFLAGS='-C target-feature=+crt-static'; cargo build --release --locked --target x86_64-pc-windows-msvc` |
+| dumpbin 依赖（摘要） | `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll`；无 VC Runtime / MSVCP / api-ms-win-crt |
+| CLI zip SHA-256 | `8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875` |
+| Skill zip SHA-256 | `57f5313ae445fee89ad9f8dab3d721cf31a7d6206efbd6255bb8d748faaf69b1` |
+| CI run id | 候选构建后尚未提交；发布时补记 |
+| 冒烟环境 | VirtualBox `7.2.22r175245` / Windows 11 Enterprise Eval 26H2 build 26300 / 无 Rust、VS、VC++ 运行库、Guest Additions |
+| 结论 | 候选包本地冒烟 PASS；尚未发布 |
 
 ## 7. 明确不做 / 不承诺
 

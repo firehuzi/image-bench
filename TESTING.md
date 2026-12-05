@@ -269,6 +269,24 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 `RECORD` 只表示实际观察，不算规格通过；`SKIP` 也不算通过。要关闭文件符号链接与 UNC 两项，仍需在具备对应权限的环境复跑脚本。
 
+### 5.2 发布候选干净 Windows 冒烟（2026-12-06）
+
+在独立 VirtualBox VM `ImageBench-Win11Clean` 中执行静态 CRT 候选包 ZIP。VM 为 Windows 11 Enterprise Evaluation 26H2、`10.0.26300 build 26300`、Windows PowerShell `5.1.26100.9444`；探测结果：`cargo=False`、`rustc=False`、`cl=False`、`vcruntime140=False`、`msvcp140=False`、Visual Studio 目录不存在、Guest Additions 未安装。
+
+| 检查 | 实际结果 | 结论 |
+| --- | --- | --- |
+| 候选 ZIP | 478,341 B；SHA-256 `8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875` | PASS |
+| 静态 CRT EXE | 1,078,784 B；SHA-256 `5e824433b03373931ffec01fb935ee35ddef3159f9719cfa01efd07f1ea7645d` | PASS |
+| 导入 DLL | `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll` | 无 VCRuntime / MSVCP / api-ms-win-crt 依赖 |
+| `--version` | `image-bench 0.1.0`，exit 0 | PASS |
+| `--help` | exit 0 | PASS |
+| `identify sample.jpg` | success，count 1，JPEG，2×1，未损坏，consistent | PASS |
+| `meta sample.jpg --redact gps` | success，count 1，metadata.supported=true，EXIF/GPS absent | PASS |
+| 缺失输入 | error，`data=null`，`FILE_NOT_FOUND`，exit 2（符合预期） | PASS |
+| 只读 | 样例前后 SHA-256 相同 | PASS |
+
+自动脚本最后输出 `RESULT=PASS`，结果文件为 VM 内 `C:\ib-smoke\result.txt`。该冒烟验证的是候选 ZIP 在无 Rust / Visual Studio / VC++ 运行库环境可运行，不代表其它未测能力已通过。
+
 - 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）；再加无权限用例后，Windows 123、Linux MSRV 124 passed（run #25）。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，长路径 >260 仅记录，文件符号链接与 UNC 因环境权限不足跳过；结果见 §5.1。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 run #16 跑出 122 passed，并在当前 run #21 跑出 123 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
@@ -281,4 +299,4 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - item schema 已写（§2.4），由 `verify-fixtures.ps1` / `verify-skill.ps1` 校验；校验随 `rust` job 在 CI 执行（§2.10），但仍内嵌在 PowerShell 脚本里，不是单独步骤。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
-- 未构建 release、未做静态 CRT 检查、未发布。
+- 候选 release 已构建并完成干净 Windows VM 冒烟、静态 CRT 依赖检查与 ZIP 校验；尚未打 tag、创建 GitHub Release 或上传资产。
