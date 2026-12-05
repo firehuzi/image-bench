@@ -18,7 +18,7 @@
 | 2 | 是否存在按未校验长度分配 | 否。`read_at` 在三次边界检查后才 `vec![0; len]`；两处 `Vec::with_capacity` 的上限均来自 `Limits` 而非文件声明值 | 通过 |
 | 3 | IFD / box / chunk 链的环检测与深度上限 | PNG / GIF / WebP / ISO BMFF 链单调前进且有计数上限；**TIFF IFD 链没有按偏移去重**，仅靠 64 页上限兜底。Phase 2 的嵌套 IFD 必须自带 visited 集与深度上限（PA-1） | **有条件通过** |
 | 4 | 可 panic 的路径 | 未发现非测试代码中的 `unwrap` / `expect` / `panic!` / 索引越界；UTF-8 与 UTF-16 均用 lossy 转换；未使用 `unsafe`。缺少 fuzz / 属性测试，因此是「未发现」而非「已证明」 | 有条件通过 |
-| 5 | 依赖版本是否锁定、有无已知公告 | `Cargo.lock` 存在，版本确定；无 EXIF / `image` 类依赖。未运行 `cargo audit`（沙箱无 cargo），发行前必须在宿主机补跑 | 有条件通过 |
+| 5 | 依赖版本是否锁定、有无已知公告 | `Cargo.lock` 存在，版本确定；无 EXIF / `image` 类依赖。宿主机 cargo-audit 0.23.0：32 依赖、1,617 公告、0 vulnerabilities / 0 warnings | 通过 |
 | 6 | fuzz target 是否覆盖解析入口 | 无。`fuzz/` 目录不存在，属性测试未写。属 Phase 5 交付物 | 未覆盖（已知缺口） |
 
 ---
@@ -124,7 +124,7 @@
 
 1. `serde_json = "1"` 在 `Cargo.toml` 的 workspace 依赖里声明了，但没有任何成员引用，因此 **`Cargo.lock` 里没有 `serde_json`**。Phase 3 接线时它才会进入锁文件；届时需要重新审计其版本。
 2. `rust-version = "1.80"`（`Cargo.toml:11`），但 Phase 1 的验证是在 Rust 1.75 临时副本上做的，且副本把 `clap` / `thiserror` 钉旧。**仓库锁文件与验证环境不是同一组版本**（PA-5）。在宿主机 stable 上跑通前，不能声称「1.80 构建通过」。
-3. 本次**没有运行** `cargo audit` / `cargo deny`：沙箱无 cargo。截至审计日，上述版本没有已知安全公告进入本审计的视野，但这不是工具结论。发行前必须在宿主机执行 `cargo audit` 并把输出记入 `TESTING.md`。
+3. 宿主机已运行 `cargo audit` 0.23.0：完整 crates.io 索引、1,617 条 RustSec 公告、32 个依赖，0 vulnerabilities / 0 warnings。记录见 `TESTING.md` §2.8。
 
 **结论：有条件通过。** 依赖面很小、无不透明二进制、无解析类第三方库；缺一次工具扫描。
 
@@ -253,7 +253,7 @@ Phase 2 已按 §4 实现。逐条核对：
 | R12 不 panic | 通过（静态） | 非测试代码无 `unwrap` / `expect` / `panic!` / `unsafe`；`RUSTFLAGS="-D warnings"` 通过；fuzz 仍缺 |
 | R13 可测试性 | 通过 | 64 个单测，全部可用 `BoundedReader::from_bytes` 构造；损坏 EXIF、循环指针、超限、GPS 正负、分母为零、压缩 iTXt 均有覆盖 |
 
-仍未关闭：fuzz / 属性测试（Phase 5）、真实语料、Windows / stable / MSRV 1.80、`cargo audit`。这些在 `TESTING.md` §4 记录。
+仍未关闭：fuzz / 属性测试（Phase 5）、真实非 JPEG 语料、Windows 重解析点 / 长路径 / UNC 实测。`cargo audit` 已关闭；这些在 `TESTING.md` 中记录。
 
 ---
 

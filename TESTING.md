@@ -142,6 +142,18 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 **范围说明：** 该脚本验证 Skill 文档与实际 CLI 契约一致，不代替真实 Agent 自动调用；Skill ZIP 与独立分发仍属 Phase 6。
 
+### 2.8 依赖安全审计（2026-12-05，Windows 宿主机）
+
+- 工具：`cargo-audit 0.23.0`
+- RustSec 公告库：加载 **1,617** 条公告
+- `Cargo.lock`：32 个依赖
+- `cargo audit`：退出码 0，**0 vulnerabilities / 0 warnings**
+- `cargo audit -D warnings`：退出码 0
+- 完整 crates.io 索引更新成功，没有出现沙箱里的 `registry: No such file or directory`；yanked 检查在完整索引下完成
+- 日志：`target/cargo-audit.log`（gitignored）
+
+审计不阻塞常规 push/PR，改为独立的每周定时 workflow：`.github/workflows/audit.yml`，每周一 `02:23 UTC` 运行 `rustsec/audit-check@v2.0.0`，并支持 `workflow_dispatch` 手动触发。
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。

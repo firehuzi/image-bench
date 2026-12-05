@@ -12,7 +12,7 @@
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
 - **测试：Windows stable 115 passed，Linux MSRV 116 passed**（core 73、CLI 单元 18、黑盒 Windows 24 / Linux 25；ORF/RW2 修复后）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
-- **Phase 5 已关闭：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、PA-12（ORF/RW2 magic 不是 42 导致一律 damaged；两处解析器与 2 个单测已修）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）、一致性判定与元数据兜底单测（各 4 / 3 个）。
+- **Phase 5 已关闭：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、PA-12（ORF/RW2 magic 不是 42 导致一律 damaged；两处解析器与 2 个单测已修）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）、一致性判定与元数据兜底单测（各 4 / 3 个）、cargo audit（0.23.0，32 依赖，0 vulnerabilities / 0 warnings）。
 - **夹具脚本已在宿主机执行：** `scripts/make-fixtures.ps1` 生成 52 个最小样本 + manifest；`scripts/verify-fixtures.ps1` 在 Windows PowerShell 5.1 下完成 **210 项检查、0 failure、0 skip**，含 CLI 行为、schema 校验与只读证明。
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 114 passed。fuzz 仍未验证；其它格式仍无真实样本。
@@ -126,7 +126,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 - 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次，未进 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、fuzz、属性测试、`cargo audit`（宿主未装）、release 构建。
+**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、fuzz、属性测试、release 构建。
 
 ## 5. 环境与坑（沙箱）
 
@@ -167,7 +167,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 1. 已完成：`cargo test --workspace`（Windows 113）、`RUSTFLAGS="-D warnings"`、`--version`、锁文件刷新。
 2. 已完成：成员继承 `authors` / `rust-version` 后复跑，警告消失、105 passed、exit 0。
 3. 已完成：356 张真实 JPEG 跑通；`identify` 1 项 OneDrive 瞬时错误、`meta` 全成。其它格式与损坏样本仍缺。
-4. 装 `cargo-audit` 并跑 `cargo audit`；记录 `serde_json 1.0.154` 的审计结果。
+4. 已完成：cargo-audit 0.23.0 扫描 32 个依赖，加载 1,617 条公告，0 vulnerabilities / 0 warnings；`-D warnings` 同样通过。每周定时 workflow 已加入。
 5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked`，Phase 5 第二批后 Linux 114 passed。
 6. 已完成：`git init -b main`、首次提交 `949977a`、私有 GitHub 仓库与 CI run #1（`rust` / `versions` 全绿）。
 
@@ -197,7 +197,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill ZIP 未打。
 - SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。
-- `cargo-audit` 未安装；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
+- `cargo-audit` 宿主机已跑通，并配置为每周独立 workflow；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
 
 **任何未测试能力不得写成通过。**
 
