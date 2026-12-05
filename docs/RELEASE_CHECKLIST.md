@@ -77,6 +77,7 @@ Get-ChildItem target\package -File | ForEach-Object {
 
 ## 4. 发布
 
+- [x] `RELEASE_NOTES_v0.1.0.md` 已起草，包含下载资产、快速开始、格式、验证摘要、校验和与已知限制。
 - [ ] 注释 tag：`git tag -a v0.1.0 -m "Image Bench 0.1.0"`，`git push origin v0.1.0`。
 - [ ] GitHub Release 标题 `Image Bench 0.1.0`；正文包含：一句话承诺、两条命令示例、格式矩阵、已知限制、验证摘要（测试数、Windows 路径 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL、相关 CI run id）、`schema_version = 1`、校验和。
 - [ ] 上传两个 zip 与 `SHA256SUMS.txt`。
