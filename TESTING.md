@@ -87,6 +87,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - [CI run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)：ORF/RW2 修复后 `rust`、`msrv`、`versions` 三个 job 全绿
   - `rust`（`windows-latest`）：18 + 24 + 73 = **115 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 = **116 passed**
+- [CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)：加入 Skill 验证脚本后 `rust`、`msrv`、`versions` 三个 job 全绿；PowerShell 的 174 项 Skill 检查仍为宿主运行，尚未接入 CI。
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
