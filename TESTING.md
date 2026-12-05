@@ -12,11 +12,11 @@
 
 ```text
 Linux 沙箱（Rust 1.75 临时副本，属性测试后、并发用例前）: 122 passed; 0 failed
-Linux MSRV（Rust 1.85，并发用例后）: 预期 123，待 CI 复核
+Linux MSRV（Rust 1.85，并发用例后）: 123 passed; 0 failed
 Windows x64（Rust stable，并发用例后）: 122 passed; 0 failed
 ```
 
-加入真实并发黑盒用例后，Windows 122；Linux 预期 123。该用例在 Windows `--nocapture` 复跑中实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`。
+加入真实并发黑盒用例后，Windows 122 / Linux 123。该用例在 Windows `--nocapture` 复跑中实际观察到 `consistent=false` 与 `FILE_CHANGED_DURING_READ`；Linux CI 已复核相同计数。
 
 分布：
 
@@ -33,9 +33,9 @@ Windows x64（Rust stable，并发用例后）: 122 passed; 0 failed
 | core `metadata::mod` | 3 | 无元数据格式的 reason 与无警告、警告码去重、JPEG 容器与 EXIF 组合 |
 | core `models` | 6 | 信封字段形状、usage error、未知项 null 字段、EXIF 省略语义、metadata.supported=false、text 对象 |
 | CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
-| CLI 黑盒（`crates/cli/tests/cli.rs`） | 26（Linux，预期）/ 25（Windows） | 见 §3 |
+| CLI 黑盒（`crates/cli/tests/cli.rs`） | 26（Linux）/ 25（Windows） | 见 §3 |
 
-core 合计 73；CLI 合计 44（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 43（Windows）；加 6 个属性测试后总计 **Linux 预期 123、Windows 122**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 73；CLI 合计 44（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 43（Windows）；加 6 个属性测试后总计 **Linux 123、Windows 122**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
@@ -93,6 +93,11 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
   - `rust`（`windows-latest`）：18 + 24 + 73 + 6 = **121 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 + 6 = **122 passed**
 - [CI run #19](https://github.com/firehuzi/image-bench/actions/runs/47494549081)：加入 fuzz workflow 修复后，常规 `rust`、`msrv`、`versions` 全绿。
+- [CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629)：CI 接入夹具 / Skill 验证并加入并发用例后，`rust`、`msrv`、`versions` 全绿
+  - `rust`（`windows-latest`）：18 + 25 + 73 + 6 = **122 passed**
+  - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 26 + 73 + 6 = **123 passed**
+  - `rust` job 内 `verify-fixtures.ps1`：**Checks 210 / Failures 0 / Skips 0**
+  - `rust` job 内 `verify-skill.ps1`：**Checks 174 / Failures 0 / Skips 0**
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -167,7 +172,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 - 属性测试批次（并发用例前）Rust 1.85 + `cargo test --workspace --locked`：**122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）。
 - 属性测试批次（并发用例前）Rust 1.75 临时副本：同样 **122 passed**；`RUSTFLAGS="-D warnings"` 干净。
-- 并发用例批次 Windows 宿主：**122 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 123 待 CI 复核。
+- 并发用例批次 Windows 宿主：**122 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 在 CI run #21 复核为 **123 passed**。
 
 **fuzz：** `fuzz/` 是独立 crate（根 `Cargo.toml` 用 `exclude = ["fuzz"]` 排除），`fuzz/Cargo.lock` 一并提交。两个 target：`detect_header`（detect + parse_header）与 `metadata`（metadata::scan），均以 `target/fixtures` 为种子语料。
 
@@ -190,7 +195,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 4. `scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 用 Windows PowerShell 5.1（`shell: powershell`）执行；输出重定向到 `target/verify-fixtures.log` / `target/verify-skill.log`。
 5. 脚本退出码非 0 时步骤失败，并额外要求日志含 `Skips: 0`——schema 被跳过也判失败，避免「绿但没校验」。失败时上传两份日志为 `verification-logs`。
 
-**边界：** 这是合成夹具 + 文档断言的自动化，不增加真实语料覆盖；真实非 JPEG / RAW、并发修改、无权限输入仍未跑。**CI 首次运行尚未发生**，接入是否成功待 next push 的 run 确认。
+**CI 首跑（run #21）：** `rust` job 实际完成 210 项夹具检查和 174 项 Skill 工作流检查，均为 0 failure、0 skip；安装 `jsonschema` 后没有走跳过分支。**边界：** 这是合成夹具 + 文档断言的自动化，不增加真实非 JPEG / RAW 或无权限输入覆盖。
 
 ## 3. Phase 3 黑盒覆盖
 
@@ -221,7 +226,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 相对输入：输出为绝对路径、正斜杠。
 - **真实并发修改（2026-12-05 新增，半自动）：** `concurrent_modification_reports_inconsistent_with_warning` 在 `meta` 读取期间用后台线程把文件大小在 `S` / `S+1` 间切换，逐次断言 `consistent` 与 `FILE_CHANGED_DURING_READ` 互斥（即 `consistent == !warned`）。若 12 次内未观察到竞态（文件不可写，或 mtime 粒度太粗），测试打印说明后跳过，不判失败；命中时打印 `note: observed consistent=false with FILE_CHANGED_DURING_READ`（用 `--nocapture` 可见）；但若子进程没有打印 JSON 信封（如 panic 的 101、被信号杀死），直接判失败，不会被当成「未观察到」。**Windows 宿主已实际命中并观察到上述提示，单测通过。**
 
-以上原有 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除。新增并发用例后，Windows 实际执行 25 个；Linux 26 个待 CI 复核。
+以上原有 25 个用例在 Linux 全部执行；Windows 上 `symlinks_are_skipped_with_a_warning` 因 `#[cfg(unix)]` 编译期排除。新增并发用例后，Windows 实际执行 25 个；Linux CI run #21 实际执行 26 个并通过。
 
 信封另外用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（一次手工运行，未纳入 CI）。
 
@@ -237,10 +242,10 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- 并发用例加入后：Windows 122 passed；Linux MSRV 预期 123、待 CI 复核。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
-- **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 122 passed（run #16）。
+- 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 run #16 跑出 122 passed，并在当前 run #21 跑出 123 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
-- `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），并新增半自动真实并发黑盒用例（§3）；Windows 已实际命中，Linux 留待 CI。未命中时仍允许跳过；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
+- `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），并新增半自动真实并发黑盒用例（§3）；Windows 已实际命中，Linux CI 已复核 123 项总计数，但普通日志未证明该用例命中。未命中时仍允许跳过；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
 - 属性测试与两个 fuzz target 已加入（§2.9），各跑 20 万次无 crash；fuzz 已接入每周限时 CI job（`fuzz.yml`），但仍不是持续 fuzz，CI 从空语料开始、每周只跑固定时长。「每周跑过」不等于「已证明」。
 - `cargo audit` 已在宿主机跑通（§2.8），并由每周一的独立 workflow 复查；但它不在每次 push / PR 上运行，锁文件若在两次定时之间变化，最多有约 7 天的审计空窗。发行前仍应手动跑一次。
