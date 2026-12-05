@@ -12,11 +12,11 @@
 
 ```text
 Linux 沙箱（Rust 1.75 临时副本，ORF/RW2 修复后）: 116 passed; 0 failed
-Linux MSRV（Rust 1.85）: 已提交，等待 CI 复核；预期 116
+Linux MSRV（Rust 1.85，ORF/RW2 修复后）: 116 passed; 0 failed
 Windows x64（Rust stable，ORF/RW2 修复后）: 115 passed; 0 failed
 ```
 
-第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。ORF/RW2 修复（§2.6）新增 2 个 core 单测，Windows 宿主机已跑出 115；Linux MSRV 116 待 CI 复核。
+第二批（`commands.rs` 7 个单测）已在 Windows、Linux MSRV 1.85 与 CI 跑过。ORF/RW2 修复（§2.6）新增 2 个 core 单测，Windows 115 / Linux MSRV 116 均已复跑。
 
 分布：
 
@@ -84,6 +84,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - [CI run #7](https://github.com/firehuzi/image-bench/actions/runs/47479305466)：第二批 `rust`、`msrv`、`versions` 三个 job 全绿
   - `rust`（`windows-latest`）：18 + 24 + 71 = **113 passed**
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 71 = **114 passed**
+- [CI run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)：ORF/RW2 修复后 `rust`、`msrv`、`versions` 三个 job 全绿
+  - `rust`（`windows-latest`）：18 + 24 + 73 = **115 passed**
+  - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 = **116 passed**
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -165,7 +168,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- Windows x64 在 ORF/RW2 修复后跑通 115 个测试（Rust stable）；Linux MSRV 116 待 CI 复核。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- Windows x64 在 ORF/RW2 修复后跑通 115 个测试（Rust stable），Linux MSRV 跑通 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。

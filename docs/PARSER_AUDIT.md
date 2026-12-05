@@ -289,6 +289,6 @@ PA-1 / PA-2 / PA-4 / PA-6–PA-9 的结论不变。
 
 - `headers::orf_and_rw2_accept_their_own_magic_word`：最小 ORF/RW2 头部给出 2×1，`damaged = false`。
 - `metadata::exif::orf_and_rw2_magic_words_are_accepted`：`IIRO` / `IIU\0` 的 TIFF 载荷读 `Make = Olympus`，段状态 `parsed`。
-- Linux 沙箱（Rust 1.75 副本）：workspace **116 passed**（core 73、CLI 单元 18、黑盒 25），`-D warnings` 干净。Windows 宿主机（Rust stable）：**115 passed**。Linux MSRV 1.85 的 116 项 CI 复核待推送后执行。
+- Linux 沙箱（Rust 1.75 副本）：workspace **116 passed**（core 73、CLI 单元 18、黑盒 25），`-D warnings` 干净。Windows 宿主机（Rust stable）：**115 passed**。Linux MSRV 1.85 CI：**116 passed**；run #9 三个 job 全绿。
 
 **仍未验证：** 真实 ORF / RW2 文件；厂商变体、MakerNotes、RAW 数据。合成夹具只证明 magic 分派与 IFD 读取路径。

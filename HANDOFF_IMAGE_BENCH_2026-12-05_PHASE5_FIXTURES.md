@@ -4,7 +4,7 @@
 **项目：** `D:\Projects\MicroToolsLab\image-bench`（Micro Tools Lab / 刃研社）
 **规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
-**状态：** Phase 0–4 完成；Phase 5 进行中；Phase 6（发布）未开始。基线 `75a6b17`，本会话改动已在 Windows 宿主机验证，待提交与 CI 复核。
+**状态：** Phase 0–4 完成；Phase 5 进行中；Phase 6（发布）未开始。功能提交 `0eacefe`，CI run #9 三 job 全绿。
 **取代：** `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5.md`。长期状态仍以 `HANDOFF.md` 为准。
 
 > 新会话先读 `HANDOFF.md`、`docs/SPEC_V0.1.md`、`TESTING.md`、`docs/PARSER_AUDIT.md`，再读本文件。
@@ -15,7 +15,7 @@
 
 - **PA-12 已修**：ORF（`IIRO`）与 RW2（`IIU\0`）的 TIFF magic 不是 42，原实现因此把这两种格式一律判 `damaged`、元数据 `header_damaged`，违背 SPEC §6.1。`headers/tiff.rs` 与 `metadata/exif.rs` 现接受 `0x4F52`（ORF 的 `RO`/`OR`）与 `0x0055`（RW2），新增 2 个单测。
 - **夹具脚本已写**：`scripts/make-fixtures.ps1` 生成 52 个最小样本 + `manifest.tsv`；`scripts/verify-fixtures.ps1` 做 CLI 断言、可选 schema 校验、只读证明。
-- **测试：Windows stable 115 passed，Linux 沙箱 116 passed**（core 73、CLI 单元 18、黑盒 Windows 24 / Linux 25）；Windows `RUSTFLAGS="-D warnings"` 同样通过。Linux MSRV 116 待 CI 复核。
+- **测试：Windows stable 115 passed，Linux MSRV 116 passed**（core 73、CLI 单元 18、黑盒 Windows 24 / Linux 25）；Windows `RUSTFLAGS="-D warnings"` 同样通过。CI run #9 三个 job 全绿。
 - **两份 `.ps1` 已在 Windows PowerShell 5.1 下执行：** `make-fixtures.ps1` 生成 52 个文件、3,911 B 与 manifest；`verify-fixtures.ps1` 实际输出 **Checks 210 / Failures 0 / Skips 0**。
 - 验证包含 envelope + identify/meta schema（jsonschema 4.26，Draft 2020-12）、两次 `identify` 逐字节相等，以及夹具 SHA-256 / 大小 / mtime 只读证明。
 - 仍未验证：`cargo audit`、fuzz / 属性测试、真实并发修改、无权限输入、junction / 长路径 / UNC 实测、真实非 JPEG 语料、release 构建、Skill 宿主机实测。
@@ -26,7 +26,7 @@
 2. **按用户决定修复 PA-12**（不是改 SPEC，而是让实现符合 SPEC §6.1）：两处解析器接受 ORF/RW2 的 magic；新增 `headers::orf_and_rw2_accept_their_own_magic_word`、`metadata::exif::orf_and_rw2_magic_words_are_accepted`。修复后两种格式 `damaged = false`、`exif.state = parsed`。
 3. **`scripts/make-fixtures.ps1`**：PowerShell 5.1 兼容，手写最小二进制。覆盖 15 种格式的合法头、EXIF/GPS（Make/Model/Lens/DateTimeOriginal/Orientation/Exposure/FNumber/ISO/FocalLength/ColorSpace/PixelDim + GPS 十进制度/海拔）、无 EXIF、损坏 EXIF、PNG eXIf+tEXt、PNG iCCP+XMP、WebP EXIF、TIFF EXIF、GIF 注释、扩展名造假（PNG 当 jpg / JPEG 当 png / WebP 当 gif / 无扩展名 / 双扩展名 / 大写）、空 / 2 字节 / 随机 / 4 字节 PNG 前缀 / 仅签名 / 越界 IHDR 长度 / 循环 IFD / 重复 ispe / 截断 GIF、中文名+空格、特殊字符、9 层深目录、约 240 字符长路径、10 个文件用于 `--max-files`。输出 `manifest.tsv`（相对路径、字节数、SHA-256、mtime）。
 4. **`scripts/verify-fixtures.ps1`**：断言 valid / meta / spoofed / damaged 的格式、尺寸、`damaged`、警告码、退出码；`--redact gps` 的 JSON 与 table；`--max-files` / `--max-depth`；一个成功 + 一个 `DECODE_FAILED` 的 partial；两次运行逐字节相等；有 `python` + `jsonschema>=4` 时校验 envelope 与 item schema；最后重算夹具 SHA-256 / 大小 / mtime 证明只读。
-5. **沙箱验证**：用等价 Python 生成同一组字节，Linux CLI 上 154 项断言全过；schema 通过；确定性通过。
+5. **沙箱预验**：用等价 Python 生成同一组字节，Linux CLI 上 154 项断言全过；后由宿主 PowerShell 脚本扩展为 210 项检查并全部通过。
 6. **文档同步**：`TESTING.md` §2.6、`docs/PARSER_AUDIT.md` PA-12 + §9、`HANDOFF.md`、`README.md`。
 
 ## 2. 已定决策（不要重开）
@@ -62,7 +62,7 @@ HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md  # 本文件
 - `HANDOFF.md` 的 3 行状态修正（Linux 107→114、最新交接指针）。
 - 未跟踪的 `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5.md`（上一份交接，保留作历史）。
 
-**提交状态：** `main` 与 `origin/main` 都在 `75a6b17`；上述改动未 add / 未 commit。按约定 git 操作在宿主机做，不在 FUSE 挂载上跑。
+**提交状态：** 功能提交 `0eacefe` 已推送；CI run #9 三个 job 全绿。后续文档确认提交完成后，HEAD 以 `git log -1` 为准。
 
 ## 4. 验证记录（2026-12-05）
 
@@ -71,18 +71,18 @@ HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md  # 本文件
 ```text
 Linux 沙箱（Rust 1.75 临时副本，PA-12 修复后）: 116 passed / 0 failed
   core 73（headers 16、metadata::exif 14）、CLI 单元 18、黑盒 25
-Windows x64: 未复跑，预期 115
-Linux MSRV 1.85: 未复跑，预期 116
+Windows x64（Rust stable）: 115 passed / 0 failed
+Linux MSRV 1.85: 116 passed / 0 failed
 ```
 
-`RUSTFLAGS="-D warnings"` 在沙箱通过。新增 2 个单测只在沙箱跑过。
+`RUSTFLAGS="-D warnings"` 在沙箱和 Windows 宿主机均通过。CI run #9 的 `rust`、`msrv`、`versions` 全绿。
 
 **夹具与 CLI（沙箱，等价字节）**
 
 - 15 个 valid：格式 / 尺寸 / `damaged` / `extension_matches` 全对；ORF/RW2 修复后 `damaged = false`。
 - 8 个 meta：JPEG EXIF 全字段、GPS `31.2304 / 121.4737 / 12.3`、PNG eXIf + tEXt、WebP EXIF、TIFF EXIF（4032×3024）、GIF 注释、iCCP 21 B、XMP 12 B、损坏 EXIF → `corrupt` + `METADATA_PARSE_FAILED`。
 - 6 个 spoofed、9 个 damaged、路径 / `--max-files` / `--max-depth` / 混合 partial 全部符合。
-- 154 项断言 0 失败；`identify` / `meta` 全量 schema 通过；两次 `identify` 输出逐字节相等。
+- Windows PowerShell 5.1 实际执行 `verify-fixtures.ps1`：**210 项检查、0 失败、0 跳过**；`identify` / `meta` 全量 schema 通过；两次 `identify` 输出逐字节相等；夹具 SHA-256 / 大小 / mtime 未变。
 
 **关键哈希（PS 输出应与这些一致；长路径文件名除外）**
 
