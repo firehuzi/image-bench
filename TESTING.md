@@ -124,6 +124,23 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 **宿主机执行（Windows PowerShell 5.1）：** `make-fixtures.ps1` 退出码 0，生成 52 个文件、3,911 B 与 `manifest.tsv`；`verify-fixtures.ps1` 退出码 0，实际 **Checks 210 / Failures 0 / Skips 0**。schema 校验被自动发现并执行，没有走 skip 分支；只读校验中文件数、SHA-256、大小与 mtime 均未变化，manifest 与磁盘一致。日志为 `target/make-fixtures.log`、`target/verify-fixtures.log`（gitignored）。
 
+### 2.7 Skill 工作流验证（2026-12-05）
+
+`scripts/verify-skill.ps1` 以 `skills/image-bench/SKILL.md` 和三份 references、五个 examples 为断言来源，在 Windows PowerShell 5.1 下执行。结果：**Checks 174 / Failures 0 / Skips 0**，日志 `target/verify-skill.log`（gitignored）。
+
+- 静态引用：`SKILL.md` frontmatter、7 个 references/examples 文件与五个工作流索引齐全。
+- 先决检查：`--version` 为 `image-bench 0.1.0`，与文档版本一致；`--help` 是文本且退出码 0。
+- `identify-batch`：52 项、格式分布、未知项、damaged 集合、confidence、绝对正斜杠路径、partial/exit 3。
+- `inspect-metadata`：JPEG EXIF/GPS 全字段与类型；`captured_at` 用原始 stdout 校验；`--redact gps` 后全 stdout 无坐标键和坐标值。
+- `detect-mislabelled`：4 个扩展名不符、3 个大写/无扩展名边界；不把不符扩展名误报为损坏。
+- `audit-formats`：截断前缀、空文件、仅签名、BMP 无元数据、损坏 EXIF、正常 PNG、verbose 流分离。
+- `audit-privacy`：52 项批量 meta 的 partial/exit 3、37 支持 / 15 不支持、GPS 仅 `redacted`/`absent`，无设备、时间或坐标泄漏。
+- `scan-and-stream`：默认非递归、max-files 截断、quiet、table、确定性。
+- schema 校验：Skill 输出通过 envelope + identify/meta item schema，未 Skip。
+- 只读：夹具文件数、SHA-256、大小与 mtime 前后不变。
+
+**范围说明：** 该脚本验证 Skill 文档与实际 CLI 契约一致，不代替真实 Agent 自动调用；Skill ZIP 与独立分发仍属 Phase 6。
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。

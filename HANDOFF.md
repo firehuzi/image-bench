@@ -1,7 +1,7 @@
 # Image Bench — 会话交接
 
 **日期：** 2026-12-05
-**状态：** Phase 0–4 完成（骨架 / 嗅探与头部 / 元数据 / CLI 接线 / Agent Skill）；Phase 5（QA）进行中（夹具脚本与 ORF/RW2 修复已在宿主机执行通过）；Phase 6（发布）未开始
+**状态：** Phase 0–4 完成（骨架 / 嗅探与头部 / 元数据 / CLI 接线 / Agent Skill）；Phase 5（QA）进行中（夹具与 Skill 验证脚本、ORF/RW2 修复已在宿主机执行通过）；Phase 6（发布）未开始
 **规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
 
@@ -17,7 +17,7 @@
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 114 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
-- **Skill 未在宿主机上按真实 CLI 输出跑过**；`verify-skill.ps1` 未写，Skill ZIP 未打。
+- **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
 - Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886) 的 `rust`、`msrv`、`versions` 三个 job 均成功。`rust` 为 Windows 115 passed，`msrv` 使用 Rust 1.85.0 与 `cargo test --workspace --locked`，Linux 116 passed。未打 release。
 - 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
@@ -95,6 +95,7 @@ image-bench/
 ├── scripts/check-versions.mjs
 ├── scripts/make-fixtures.ps1      # ★ Phase 5：52 个夹具 + manifest
 ├── scripts/verify-fixtures.ps1    # ★ Phase 5：CLI 断言 + schema + 只读证明
+├── scripts/verify-skill.ps1       # ★ Phase 5：五个 Skill 工作流 + schema + 只读证明
 ├── .github/workflows/ci.yml
 ├── TESTING.md                     # ★ 测试记录（Windows 115；Linux MSRV 116）
 ├── HANDOFF.md                     # 本文件
@@ -170,10 +171,10 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 5. 已完成：MSRV 定案为 1.85；CI `msrv` job 使用 Rust 1.85.0 与 `--locked`，Phase 5 第二批后 Linux 114 passed。
 6. 已完成：`git init -b main`、首次提交 `949977a`、私有 GitHub 仓库与 CI run #1（`rust` / `versions` 全绿）。
 
-**Phase 4 — Agent Skill（已完成，待宿主机复核）：**
+**Phase 4 — Agent Skill（已完成并宿主机复核）：**
 
 - 文件已落盘，结构与 SPEC §12 一致；见 `skills/image-bench/`。
-- 宿主机上需按真实 CLI 输出抽验示例工作流，再写 `scripts/verify-skill.ps1` 与 Skill ZIP（Phase 6）。
+- `scripts/verify-skill.ps1` 已按五个示例工作流在真实 CLI 输出上验证：174 项检查、0 失败、0 跳过；Skill ZIP 留到 Phase 6。
 
 **Phase 5 — QA：**
 
@@ -194,7 +195,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - CLI 的 limit 兜底已有单测，但 `bench-core` 目前不会把 limit 作为 `Err` 返回，该分支从 core 不可达（防御性代码）。
 - item schema 已补，但校验只在本地手工跑过一次，尚未进 CI 或脚本。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
-- Skill 文档尚未在宿主机按真实 CLI 输出逐例执行；`verify-skill.ps1` 与 Skill ZIP 未做。
+- Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill ZIP 未打。
 - SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`；待决定改 SPEC 措辞还是改实现。
 - `cargo-audit` 未安装；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
 
