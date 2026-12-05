@@ -4,7 +4,7 @@ Image Bench 是 Micro Tools Lab（刃研社旗下）的图片文件检测与元�
 
 **承诺：** 按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。
 
-**状态：** Phase 4（2026-12-05），Phase 5 进行中。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）。测试：Windows x64（Rust stable）106 个通过，Linux MSRV（Rust 1.85）107 个通过。私有仓库 CI run #5 的 `rust`、`msrv`、`versions` 三个 job 均通过。**MSRV 1.85 已验证；fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+**状态：** Phase 4（2026-12-05），Phase 5 进行中。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）。测试：Linux 沙箱 114 个通过（Phase 5 第二批后）；Windows 106 / Linux 107 是第一批后的结果，第二批待复跑。私有仓库 CI run #5 的 `rust`、`msrv`、`versions` 三个 job 均通过。**MSRV 1.85 已验证；fuzz 仍未验证；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
 
 ## 命令
 

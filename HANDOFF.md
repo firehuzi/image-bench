@@ -11,8 +11,8 @@
 
 - `identify` 与 `meta` 已完整接线：JSON 信封、退出码、遍历 / 排序 / 截断、`consistent`、table、`--redact gps`。
 - `skills/image-bench/` 已写好：`SKILL.md`、三份 references、五个示例工作流；按 SPEC §12 逐条核对。
-- **测试：Windows stable 106 passed，Linux MSRV 107 passed**（core 71、CLI 单元 11、黑盒 Windows 24 / Linux 25；Phase 5 新增 PA-11 回归用例）。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
-- **Phase 5 已关闭三项：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）。
+- **测试：Linux 沙箱 114 passed**（core 71、CLI 单元 18、黑盒 25；含 PA-11 回归与第二批 7 个 CLI 单测）；Windows / CI 第二批改动后待复跑，上一轮为 Windows 106 / Linux 107。`RUSTFLAGS="-D warnings"` 无 rustc warning；记录见 `TESTING.md`。
+- **Phase 5 已关闭：** PA-11（TIFF 条目超限不再从 `cap*12` 读 `next`，新增回归用例）、PA-3（删除未使用的 `max_bmff_depth`，注释说明固定三层）、item schema（`schema/identify-v1.json`、`schema/meta-v1.json`，已用 355 / 356 项真实输出校验）、一致性判定与元数据兜底单测（各 4 / 3 个）。
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）；Linux `msrv` job 跑出 107 passed。fuzz 仍未验证；其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
@@ -93,7 +93,7 @@ image-bench/
 ├── schema/meta-v1.json            # meta 的 data schema（Phase 5）
 ├── scripts/check-versions.mjs
 ├── .github/workflows/ci.yml
-├── TESTING.md                     # ★ 测试记录（Windows 106；Linux MSRV 107）
+├── TESTING.md                     # ★ 测试记录（Linux 沙箱 114；Windows / CI 待复跑）
 ├── HANDOFF.md                     # 本文件
 └── README.md
 ```
@@ -111,8 +111,9 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 
 ## 4. 验证记录
 
-- **Linux 沙箱（Phase 5 改动后，Rust 1.75 临时副本）：** `cargo test --workspace` **107 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。副本另把 `rust-version` 降到 1.75 才能用该工具链。
-- **Windows x64 宿主机（cargo / rustc 1.100.1，Phase 5 改动后）：** `cargo test --workspace` **106 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` 同样通过。CI run #5 在 Windows 复核为 106 passed。
+- **Linux 沙箱（Phase 5 第二批后，Rust 1.75 临时副本）：** `cargo test --workspace` **114 passed / 0 failed**（core 71、CLI 单元 18、CLI 黑盒 25），`RUSTFLAGS="-D warnings"` 无 rustc warning。副本另把 `rust-version` 降到 1.75 才能用该工具链。
+- **Windows x64 宿主机（cargo / rustc 1.100.1，Phase 5 第一批后）：** `cargo test --workspace` **106 passed / 0 failed**（core 71、CLI 单元 11、CLI 黑盒 24）；`RUSTFLAGS="-D warnings"` 同样通过。CI run #5 在 Windows 复核为 106 passed。第二批新增的 7 个 CLI 单测尚未在 Windows / CI 跑过（预期 113）。
+- **第二批单测：** `commands.rs` 的 `finish_consistency`（未变 / 大小变 / mtime 变 / 文件消失）与 `metadata_failure`（limit / corrupt / IO）共 7 个，沙箱全过。发现 `bench-core` 目前不会把 limit 作为 `Err` 返回，CLI 的 limit 兜底是防御性分支。
 - **item schema：** `schema/identify-v1.json`、`schema/meta-v1.json` 用 jsonschema 4.26（Draft 2020-12）校验 `target/identify.json`（355 项）与 `target/meta.json`（356 项）通过；另做了两条反例（多字段、`supported=false` 缺 reason 仍带段）确认 schema 会拒绝。未进 CI。
 - 宿主机 `--version` → `image-bench 0.1.0`，exit 0；`Cargo.lock` 已刷新，`serde_json 1.0.154`。原始日志 `target/host-acceptance.txt`（gitignored）。
 - 宿主机 cargo 第一次打印 2 条 manifest 警告（`authors` / `rust-version` 未继承）；给两个成员补 `*.workspace = true` 后复跑，警告消失（`target/host-acceptance-rerun.txt`）。
@@ -120,7 +121,7 @@ let envelope = Envelope::new(Some("identify"), Some(data), status, errors, warni
 - 信封用 `python3 jsonschema` 按 `schema/envelope-v1.json` 校验通过（手工一次，未进 CI）。
 - 手工冒烟：损坏头部、quiet table、max-depth、300 MiB 稀疏文件、混合 partial 均符合预期；详见 `TESTING.md` §4。
 
-**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 自动化、无权限输入、fuzz、属性测试、`cargo audit`（宿主未装）、release 构建。
+**未验证：** 长路径 / UNC / junction 实际行为、`FILE_CHANGED_DURING_READ` 的真实并发黑盒用例、无权限输入、fuzz、属性测试、`cargo audit`（宿主未装）、release 构建。
 
 ## 5. 环境与坑（沙箱）
 
@@ -174,16 +175,17 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 
 - 已完成：item JSON Schema（`schema/identify-v1.json`、`schema/meta-v1.json`，用真实输出手工校验一次）。
 - 已完成：修 PA-11（headers 原 14 个测试仍过，另加 1 个回归用例）；删除 PA-3 的 `max_bmff_depth`。
-- 待做：`scripts/make-fixtures`（PowerShell）、只读哈希证明、确定性（两次运行除 mtime/consistent 外逐字节相等）、并发修改、属性测试、两个 fuzz target、性能实测。
-- 待做：补测 `FILE_CHANGED_DURING_READ` 与元数据预算兜底路径；把 schema 校验接进 CI 或脚本。
+- 已完成：`FILE_CHANGED_DURING_READ` 判定与元数据兜底的 7 个 CLI 单测（§4）。
+- 待做：`scripts/make-fixtures`（PowerShell）、只读哈希证明、确定性（两次运行除 mtime/consistent 外逐字节相等）、真实并发修改用例、属性测试、两个 fuzz target、性能实测。
+- 待做：把 schema 校验接进 CI 或脚本；决定 CLI 的 limit 防御分支是否收敛。
 
 ## 7. 已知问题 / 明确缺口
 
-- Windows x64 与 stable 1.100.1 已构建并跑通 106 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 跑出 107 passed。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
+- Windows x64 与 stable 1.100.1 已构建并跑通 106 个测试；**MSRV 1.85 已在 CI 验证**（`Cargo.lock` v4 需要 Cargo 1.83+，`clap` / `clap_builder` / `clap_derive` 4.6.x 与 `windows-sys 0.101.0` 声明 `rust-version = 1.85`、edition 2024，所以 1.80 / 1.83 都不成立）。Linux 1.85.0 `--locked` 当时跑出 107 passed；第二批 7 个 CLI 单测尚未在 Windows / CI 跑过。`is_reparse_point` 的 Windows 分支与 junction / 长路径 / UNC 仍只编译未执行（真实语料 `LINK_SKIPPED = 0`）。
 - 无 fuzz / 属性测试；真实语料仅 356 张 JPEG，其它格式、损坏样本、扩展名造假、并发修改均无真实覆盖；「未 panic」仍仅为静态与现有用例结论。
-- `FILE_CHANGED_DURING_READ` 实现存在但无自动测试。
+- `FILE_CHANGED_DURING_READ` 判定已有单测，但没有真实并发黑盒用例；同秒内同大小改写检测不到（设计接受）。
 - 无权限输入未测（沙箱高权限）。
-- `metadata::scan` 的 limit 兜底路径未测。
+- CLI 的 limit 兜底已有单测，但 `bench-core` 目前不会把 limit 作为 `Err` 返回，该分支从 core 不可达（防御性代码）。
 - item schema 已补，但校验只在本地手工跑过一次，尚未进 CI 或脚本。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
 - Skill 文档尚未在宿主机按真实 CLI 输出逐例执行；`verify-skill.ps1` 与 Skill ZIP 未做。

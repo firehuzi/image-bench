@@ -338,27 +338,33 @@ fn metadata_output(
             }
             Ok(build_metadata(&scan, redact_gps))
         }
-        Err(error) => {
-            if error.code == "IO_ERROR" || error.code == "FILE_TOO_LARGE" {
-                return Err(bench_issue(&error, path));
-            }
-            // Only a real I/O failure aborts the item. A limit hit keeps the
-            // base fields and marks the affected segment (SPEC §9.1).
-            let limit = error.code == "METADATA_LIMIT_REACHED";
-            push_unique(
-                warnings,
-                meta_issue(
-                    if limit {
-                        "METADATA_LIMIT_REACHED"
-                    } else {
-                        "METADATA_PARSE_FAILED"
-                    },
-                    path,
-                ),
-            );
-            Ok(degraded_metadata(if limit { "limit" } else { "corrupt" }))
-        }
+        Err(error) => metadata_failure(&error, path, warnings),
     }
+}
+
+/// Only a real I/O failure aborts the item. A limit hit keeps the base fields
+/// and marks the affected segment (SPEC §9.1).
+fn metadata_failure(
+    error: &BenchError,
+    path: &str,
+    warnings: &mut Vec<Issue>,
+) -> Result<MetadataOutput, Issue> {
+    if error.code == "IO_ERROR" || error.code == "FILE_TOO_LARGE" {
+        return Err(bench_issue(error, path));
+    }
+    let limit = error.code == "METADATA_LIMIT_REACHED";
+    push_unique(
+        warnings,
+        meta_issue(
+            if limit {
+                "METADATA_LIMIT_REACHED"
+            } else {
+                "METADATA_PARSE_FAILED"
+            },
+            path,
+        ),
+    );
+    Ok(degraded_metadata(if limit { "limit" } else { "corrupt" }))
 }
 
 fn build_metadata(scan: &MetadataScan, redact_gps: bool) -> MetadataOutput {
@@ -571,4 +577,148 @@ fn meta_issue(code: &str, path: &str) -> Issue {
         _ => "metadata warning",
     };
     Issue::with_path(code.to_string(), message, path)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{self, File};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, SystemTime};
+
+    use image_bench_core::errors::{io_error, limit_error};
+    use image_bench_core::BenchError;
+
+    use super::*;
+
+    static DIR_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    struct TempDir {
+        path: PathBuf,
+    }
+
+    impl TempDir {
+        fn new() -> Self {
+            let unique = DIR_COUNTER.fetch_add(1, Ordering::SeqCst);
+            let path = std::env::temp_dir().join(format!(
+                "image-bench-commands-{}-{unique}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).expect("create temp dir");
+            Self { path }
+        }
+
+        fn file(&self, name: &str, bytes: &[u8]) -> PathBuf {
+            let path = self.path.join(name);
+            fs::write(&path, bytes).expect("write fixture");
+            path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn candidate(path: &Path) -> Candidate {
+        Candidate::new(path.to_path_buf())
+    }
+
+    fn warning_codes(warnings: &[Issue]) -> Vec<&str> {
+        warnings.iter().map(|issue| issue.code.as_str()).collect()
+    }
+
+    #[test]
+    fn unchanged_file_is_consistent() {
+        let dir = TempDir::new();
+        let path = dir.file("a.png", b"abcd");
+        let pre = fs::metadata(&path).expect("metadata");
+        let mut warnings = Vec::new();
+        let consistent =
+            finish_consistency(&candidate(&path), pre.len(), pre.modified().ok(), &mut warnings);
+        assert!(consistent);
+        assert!(warnings.is_empty());
+    }
+
+    #[test]
+    fn size_change_marks_file_changed() {
+        let dir = TempDir::new();
+        let path = dir.file("a.png", b"abcd");
+        let pre = fs::metadata(&path).expect("metadata");
+        fs::write(&path, b"abcdefgh").expect("grow file");
+        let mut warnings = Vec::new();
+        let consistent =
+            finish_consistency(&candidate(&path), pre.len(), pre.modified().ok(), &mut warnings);
+        assert!(!consistent);
+        assert_eq!(warning_codes(&warnings), ["FILE_CHANGED_DURING_READ"]);
+    }
+
+    #[test]
+    fn mtime_change_marks_file_changed() {
+        let dir = TempDir::new();
+        let path = dir.file("a.png", b"abcd");
+        let pre = fs::metadata(&path).expect("metadata");
+        let earlier = pre
+            .modified()
+            .expect("mtime")
+            .checked_sub(Duration::from_secs(60))
+            .unwrap_or(SystemTime::UNIX_EPOCH);
+        let file = File::options().write(true).open(&path).expect("open");
+        file.set_modified(earlier).expect("set mtime");
+        drop(file);
+
+        let mut warnings = Vec::new();
+        let consistent =
+            finish_consistency(&candidate(&path), pre.len(), pre.modified().ok(), &mut warnings);
+        assert!(!consistent);
+        assert_eq!(warning_codes(&warnings), ["FILE_CHANGED_DURING_READ"]);
+    }
+
+    #[test]
+    fn vanished_file_marks_file_changed() {
+        let dir = TempDir::new();
+        let path = dir.file("a.png", b"abcd");
+        let pre = fs::metadata(&path).expect("metadata");
+        fs::remove_file(&path).expect("remove");
+        let mut warnings = Vec::new();
+        let consistent =
+            finish_consistency(&candidate(&path), pre.len(), pre.modified().ok(), &mut warnings);
+        assert!(!consistent);
+        assert_eq!(warning_codes(&warnings), ["FILE_CHANGED_DURING_READ"]);
+    }
+
+    #[test]
+    fn metadata_limit_degrades_instead_of_aborting() {
+        let error = limit_error("metadata budget exhausted");
+        let mut warnings = Vec::new();
+        let output =
+            metadata_failure(&error, "D:/a.jpg", &mut warnings).expect("degrade to limit");
+        let value = serde_json::to_value(&output).expect("json");
+        assert_eq!(value["supported"], true);
+        assert_eq!(value["exif"]["state"], "limit");
+        assert_eq!(value["gps"]["state"], "absent");
+        assert_eq!(value["text"]["state"], "absent");
+        assert_eq!(warning_codes(&warnings), ["METADATA_LIMIT_REACHED"]);
+    }
+
+    #[test]
+    fn metadata_parse_failure_degrades_to_corrupt() {
+        let error = BenchError::new("METADATA_PARSE_FAILED", "bad structure");
+        let mut warnings = Vec::new();
+        let output =
+            metadata_failure(&error, "D:/a.jpg", &mut warnings).expect("degrade to corrupt");
+        let value = serde_json::to_value(&output).expect("json");
+        assert_eq!(value["exif"]["state"], "corrupt");
+        assert_eq!(warning_codes(&warnings), ["METADATA_PARSE_FAILED"]);
+    }
+
+    #[test]
+    fn io_failure_aborts_the_item() {
+        let error = io_error("disk read failed");
+        let mut warnings = Vec::new();
+        let issue = metadata_failure(&error, "D:/a.jpg", &mut warnings).expect_err("abort");
+        assert_eq!(issue.code, "IO_ERROR");
+        assert!(warnings.is_empty());
+    }
 }

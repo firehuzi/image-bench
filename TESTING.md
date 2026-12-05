@@ -11,9 +11,12 @@
 ## 2. 结果
 
 ```text
-Linux MSRV（Rust 1.85，Phase 5 改动后）: 107 passed; 0 failed
-Windows x64（Rust stable，Phase 5 改动后）: 106 passed; 0 failed
+Linux 沙箱（Rust 1.75 临时副本，Phase 5 第二批后）: 114 passed; 0 failed
+Linux MSRV（Rust 1.85，Phase 5 第一批后）: 107 passed; 0 failed
+Windows x64（Rust stable，Phase 5 第一批后）: 106 passed; 0 failed
 ```
+
+第二批（`commands.rs` 7 个单测）只在沙箱跑过；Windows 与 CI 待复跑，预期 Windows 113、Linux 114。
 
 分布：
 
@@ -29,10 +32,10 @@ Windows x64（Rust stable，Phase 5 改动后）: 106 passed; 0 failed
 | core `metadata::container_metadata` | 4 | JPEG APP1 / APP2 / APP13 定位、截断段、GIF 注释、WebP EXIF / ICCP / XMP |
 | core `metadata::mod` | 3 | 无元数据格式的 reason 与无警告、警告码去重、JPEG 容器与 EXIF 组合 |
 | core `models` | 6 | 信封字段形状、usage error、未知项 null 字段、EXIF 省略语义、metadata.supported=false、text 对象 |
-| CLI 单元 | 11 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义 |
+| CLI 单元 | 18 | 扩展名、Unicode 小写排序、遍历（缺失输入、重复输入、max-files、深度）、ISO 时间（epoch / 闰日 / 早于 epoch）、table 转义；`commands` 的 7 个：一致性判定（未变 / 大小变 / mtime 变 / 消失）与元数据失败兜底（limit / corrupt / IO） |
 | CLI 黑盒（`crates/cli/tests/cli.rs`） | 25（Linux）/ 24（Windows） | 见 §3 |
 
-core 合计 71；CLI 合计 36（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 35（Windows）；总计 **Linux 107、Windows 106**。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
+core 合计 71；CLI 合计 43（Linux，含 1 个 `#[cfg(unix)]` 黑盒）/ 42（Windows）；总计 **Linux 114**；Windows 第二批改动后预期 **113**，尚未复跑。Windows 少的那一个是 `symlinks_are_skipped_with_a_warning`，编译期排除，不是失败。
 
 PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链就地停止并记 limit，新增 1 个回归用例。PA-3 已关闭：删除未使用的 `max_bmff_depth`，在 `limits.rs` 与 `iso_bmff.rs` 注明嵌套是固定三层、无递归。
 
@@ -87,6 +90,15 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 - 反例：给 identify item 加未知字段、把 meta item 的 `supported` 改成 `false` 同时保留段对象，两者都被拒绝，说明 schema 不是空壳。
 - **未进 CI**：仓库里没有提交样例输出，CI 也没有跑 CLI 后再校验的步骤。
 
+### 2.5 一致性与元数据兜底（Phase 5 第二批，CLI 单元测试）
+
+`crates/cli/src/commands.rs` 新增 7 个单测，不依赖并发竞态或真实 CLI 进程：
+
+- `finish_consistency`（`FILE_CHANGED_DURING_READ` 判定）：文件未变 → `consistent = true` 且无警告；大小变化 → `false` + `FILE_CHANGED_DURING_READ`；用 `File::set_modified` 把 mtime 调早 60 秒 → `false` + 警告；读取前文件被删除 → `false` + 警告。
+- `metadata_failure`（原 `metadata_output` 的 Err 分支，已抽成函数以便直接测）：`METADATA_LIMIT_REACHED` → 保留基础字段、`exif.state = "limit"`、其余段 `absent`、记 `METADATA_LIMIT_REACHED`；其它非 IO 错误 → `exif.state = "corrupt"`、记 `METADATA_PARSE_FAILED`；`IO_ERROR` → 进 `errors[]`、不产生 item、无警告。
+
+**重要发现：** 当前 `bench-core` 的 `metadata::scan` 不会把 limit 作为 `Err` 返回——`exif`、`container_metadata`、`png_text` 都把 `METADATA_LIMIT_REACHED` 转成 `Ok` + 段状态 `limit`/`partial`。所以 CLI 的 `limit` 兜底分支目前从 core 实际不可达，属于防御性代码；本测试固定了它一旦被触发时的行为。是否收敛这层防御，留到 Phase 5 余项决定。
+
 ## 3. Phase 3 黑盒覆盖
 
 每个测试生成独立临时目录，不写入仓库；夹具为合成最小二进制。
@@ -131,14 +143,14 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- Windows x64 已构建并跑通 106 个测试（Rust stable）；但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- Windows x64 在第二批前跑通 106 个测试（Rust stable）；第二批改动后待复跑（预期 113）。但 **junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。夹具仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体未覆盖。
-- `FILE_CHANGED_DURING_READ` 已实现但无自动化用例（需要读取期间并发修改，结果不稳定）。
+- `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
 - 无 fuzz / 属性测试（Phase 5）。「未发现 panic」不等于「已证明」。
 - 未跑 `cargo audit`（宿主机未安装 `cargo-audit`）；`serde_json 1.0.154` 已进入锁文件，发行前必须审计。
-- `metadata::scan` 在预算耗尽时返回 `Err(METADATA_LIMIT_REACHED)`；CLI 的降级输出（`exif.state = limit`、其它段 `absent`）有一条未测试的兜底路径。
+- CLI 的 `METADATA_LIMIT_REACHED` 兜底分支已有单测（§2.5），但当前 `bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 实际不可达。
 - item schema 已写（§2.4），但只在本地手工校验过一次，未进 CI / 脚本。
 - PNG / GIF 文本以 JSON 对象输出，重复键保留最后一个值；schema 只能约束 `entries` 为字符串对象，折叠行为本身无法用 JSON Schema 表达。
 - `--max-files` 截断警告为全局、无 `path`。
