@@ -4,8 +4,8 @@
 **项目：** `D:\Projects\MicroToolsLab\image-bench`（Micro Tools Lab / 刃研社）
 **规格：** `docs/SPEC_V0.1.md`（r2，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
-**状态：** Phase 0–4 完成；Phase 5 进行中（已关闭 PA-11 / PA-3 / PA-12、item schema、一致性+兜底单测、夹具与 Skill 验证脚本、cargo audit；属性测试与两个 fuzz target 已在沙箱跑通，**尚未提交、尚未上 CI**）；Phase 6（发布）未开始。
-**HEAD：** `02f36e0`（`Record cargo audit CI verification`）
+**状态：** Phase 0–4 完成；Phase 5 进行中（属性测试已由 Windows/Linux MSRV CI 验证，两个 fuzz target 已在 Linux 沙箱跑通）；Phase 6（发布）未开始。
+**功能提交：** `70e0f25`；CI run #16 三个 job 全绿。
 **取代：** `HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_FIXTURES.md`。长期状态仍以 `HANDOFF.md` 为准。
 
 > 新会话先读 `HANDOFF.md`、`docs/SPEC_V0.1.md`、`TESTING.md`（§2.6–§2.9）、`docs/PARSER_AUDIT.md`（PA-12 / §9），再读本文件。
@@ -14,11 +14,8 @@
 
 ## 0. 30 秒状态
 
-- **工作区是脏的。** 已提交到 `02f36e0`；未提交的改动是：
-  - 新增 `crates/bench-core/tests/properties.rs`（6 个属性测试）；
-  - 新增 `fuzz/`（独立 crate：`Cargo.toml`、`Cargo.lock`、两个 target）；
-  - `HANDOFF.md`、`TESTING.md`、`README.md` 中关于属性测试 / fuzz 的状态更新。
-- **测试：Linux 1.85 / 1.75 沙箱均 122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）；Windows 预期 121，**未复跑**。已提交基线是 Windows 115 / Linux 116（CI run #9）。
+- **属性测试与 fuzz 已提交**为 `70e0f25`；Windows 121 / Linux MSRV 122、CI run #16 三 job 全绿。
+- **测试：Windows stable 121 passed，Linux MSRV 122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 Windows 24 / Linux 25）。CI run #16 三 job 全绿。
 - **Phase 5 已关闭：** PA-11、PA-3、PA-12（ORF/RW2 magic）、item schema、`FILE_CHANGED_DURING_READ` 与元数据兜底单测、夹具脚本、Skill 验证脚本、cargo audit。
 - **夹具（宿主机）：** `make-fixtures.ps1` 生成 52 个文件 / 3,911 B / manifest；`verify-fixtures.ps1` **210 checks / 0 failures / 0 skips**，含 envelope + item schema、两次运行逐字节相等、只读 SHA-256 / 大小 / mtime 证明。
 - **Skill（宿主机）：** `verify-skill.ps1` **174 checks / 0 failures / 0 skips**；Skill ZIP 未打，真实 Agent 调用未做。
@@ -53,7 +50,7 @@
 
 ## 3. 文件与工作区状态
 
-**已提交（HEAD `02f36e0`）**
+**已提交**
 
 ```text
 0eacefe  Phase 5: fix ORF/RW2 headers and add fixture verification
@@ -62,9 +59,11 @@ b91efa6  Add Skill workflow verification
 03b8c9c  Record Skill verification CI
 0f143b7  Record cargo audit and add weekly audit workflow
 02f36e0  Record cargo audit CI verification
+848bf82  Fix stale cargo audit status in TESTING
+70e0f25  Phase 5: add property tests and fuzz targets
 ```
 
-**未提交（工作区，需先确认再提交）**
+**本批功能文件**
 
 ```text
 crates/bench-core/tests/properties.rs   # 新增，6 个属性测试
@@ -90,8 +89,8 @@ schema/identify-v1.json / schema/meta-v1.json
 ```text
 Linux 沙箱（Rust 1.85，cargo test --workspace --locked）: 122 passed
 Linux 沙箱（Rust 1.75 临时副本，钉旧依赖）: 122 passed，-D warnings 干净
-Windows x64（Rust stable）: 未跑；预期 121（少 1 个 #[cfg(unix)] 黑盒）
-已提交基线（run #9）: Windows 115 / Linux MSRV 116
+Windows x64（Rust stable）: 121 passed（少 1 个 #[cfg(unix)] 黑盒）
+Linux MSRV（Rust 1.85）: 122 passed；CI run #16 已复核
 ```
 
 分布：core 单元 73 + 属性 6、CLI 单元 18、黑盒 25（Windows 24）。
@@ -117,7 +116,7 @@ Windows x64（Rust stable）: 未跑；预期 121（少 1 个 #[cfg(unix)] 黑�
 **审计（宿主机）**
 
 - `cargo-audit 0.23.0`，1,617 条公告，32 依赖，0 vulnerabilities / 0 warnings；`-D warnings` 0；日志 `target/cargo-audit.log`。
-- CI：[run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)、[run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)、[run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346) 常规三 job 全绿；[audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979) 成功。
+- CI：[run #9](https://github.com/firehuzi/image-bench/actions/runs/47483922886)、[run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)、[run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)、[run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237) 常规三 job 全绿；[audit run #1](https://github.com/firehuzi/image-bench/actions/runs/47487412979) 成功。
 
 **真实语料（Phase 4 末，Windows）**
 
@@ -125,8 +124,8 @@ Windows x64（Rust stable）: 未跑；预期 121（少 1 个 #[cfg(unix)] 黑�
 
 ## 5. 已知问题 / 待决
 
-- **属性测试与 fuzz 未提交、未上 CI**；Windows 121 / Linux 122 待复核。
-- **`fuzz/Cargo.lock` 是否随功能提交一并入库**：TESTING 写「一并提交」，但当前未跟踪；若 `.gitignore` 或根 exclude 影响，提交前用 `git status` 确认。
+- **属性测试已提交并上 CI**：Windows 121 / Linux MSRV 122；fuzz 仍只有 Linux 沙箱短时运行。
+- `fuzz/Cargo.lock` 已随功能提交进入版本库，`cargo metadata --locked` 可在 Windows 宿主机解析。
 - 夹具 / Skill 的 PowerShell 验证只在 Windows 宿主机手工跑，未进 CI；schema 校验也在这两个脚本内。
 - fuzz 只在 Linux 沙箱用 `RUSTC_BOOTSTRAP=1` 短跑；没有 nightly、没有持续 fuzz、没有 CI job。
 - 真实语料仅 JPEG；其它格式、损坏 / 截断 / 扩展名造假只用合成夹具。
@@ -138,17 +137,7 @@ Windows x64（Rust stable）: 未跑；预期 121（少 1 个 #[cfg(unix)] 黑�
 
 ## 6. 下一步（按顺序）
 
-1. **宿主机复核并提交属性测试 / fuzz**：
-   ```powershell
-   cd D:\Projects\MicroToolsLab\image-bench
-   cargo test --workspace                    # 预期 121
-   $env:RUSTFLAGS="-D warnings"; cargo test --workspace
-   git status --short                        # 确认 properties.rs / fuzz/ / 三个 md
-   git add crates/bench-core/tests/properties.rs fuzz HANDOFF.md TESTING.md README.md
-   git commit -m "Phase 5: add property tests and fuzz targets"
-   git push
-   ```
-   确认 CI 的 `rust` 121、`msrv` 122、`versions` OK，把 run 链接写进 `TESTING.md` §2.3 与 `HANDOFF.md`。
+1. **已完成：宿主机复核并提交属性测试 / fuzz。** Windows 121、Linux MSRV 122，CI run #16 三 job 全绿。
 2. **决定 fuzz 的常态运行方式**：本地 nightly 定期跑、还是加手动 / 每周 CI job；Windows runner 不支持 ASan，需 Ubuntu + nightly 或 WSL。
 3. **把夹具 / Skill 验证接进 CI**（可选）：Windows runner 上跑两份 `.ps1`，或至少把 schema 校验抽成独立步骤。
 4. **真实并发修改用例**：读取期间改写文件，验证 `consistent = false` 与 `FILE_CHANGED_DURING_READ`（可做成半自动、允许跳过）。
@@ -193,5 +182,5 @@ Windows x64（Rust stable）: 未跑；预期 121（少 1 个 #[cfg(unix)] 黑�
 ## 9. 新会话第一步
 
 1. 读 `HANDOFF.md`、`docs/SPEC_V0.1.md`、`TESTING.md`（§2.6–§2.9）、`docs/PARSER_AUDIT.md`（PA-12 / §9）、本文件。
-2. 宿主机 `git status --short` 确认工作区只有预期的 6 项未提交；`cargo test --workspace` 预期 **121 passed**。
-3. 从 §6 第 1 步（提交属性 / fuzz 并跑 CI）继续；不要重做已关闭的 Phase 5 项。
+2. 宿主机 `git status --short` 应为干净；`cargo test --workspace` 在 Windows 为 **121 passed**，CI 的 Linux MSRV 为 **122 passed**。
+3. 从 §6 第 2 步继续（fuzz 的常态运行方式），不要重做已提交的属性 / fuzz 或已关闭的 Phase 5 项。

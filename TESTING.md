@@ -89,6 +89,9 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
   - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 = **116 passed**
 - [CI run #11](https://github.com/firehuzi/image-bench/actions/runs/47484940790)：加入 Skill 验证脚本后 `rust`、`msrv`、`versions` 三个 job 全绿；PowerShell 的 174 项 Skill 检查仍为宿主运行，尚未接入 CI。
 - [CI run #13](https://github.com/firehuzi/image-bench/actions/runs/47486743346)：加入每周审计 workflow 后，常规 `rust`、`msrv`、`versions` 全绿。
+- [CI run #16](https://github.com/firehuzi/image-bench/actions/runs/47489575237)：属性测试 + fuzz target 提交后，`rust`、`msrv`、`versions` 全绿
+  - `rust`（`windows-latest`）：18 + 24 + 73 + 6 = **121 passed**
+  - `msrv`（`ubuntu-latest`，Rust 1.85.0）：18 + 25 + 73 + 6 = **122 passed**
 - Windows 的 `rust` job 仍只跑 stable，且 `cargo test` 未加 `--locked`。
 
 ### 2.4 item schema 校验（2026-12-05，本地手工）
@@ -163,7 +166,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 - Rust 1.85 + `cargo test --workspace --locked`：**122 passed**（core 单元 73 + 属性 6、CLI 单元 18、黑盒 25）。
 - Rust 1.75 临时副本（钉旧依赖）：同样 **122 passed**；`RUSTFLAGS="-D warnings"` 干净。
-- Windows 宿主：**121 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 122 待 CI 复核。
+- Windows 宿主：**121 passed**（少一个 `#[cfg(unix)]` 黑盒用例）；Linux MSRV 122 已由 CI run #16 复核。
 
 **fuzz：** `fuzz/` 是独立 crate（根 `Cargo.toml` 用 `exclude = ["fuzz"]` 排除），`fuzz/Cargo.lock` 一并提交。两个 target：`detect_header`（detect + parse_header）与 `metadata`（metadata::scan），均以 `target/fixtures` 为种子语料。
 
@@ -216,8 +219,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ## 5. 未覆盖 / 已知缺口
 
-- 属性测试加入后：Linux MSRV 122 passed，Windows 预期 121（§2.9）；此前 ORF/RW2 修复后为 Windows 115 / Linux 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
-- **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 106 passed。
+- 属性测试加入后：Windows 121、Linux MSRV 122 passed（§2.9）；ORF/RW2 修复前为 Windows 115 / Linux 116。**junction / 重解析点（`FILE_ATTRIBUTE_REPARSE_POINT` 分支）仍只编译未执行**（真实语料 `LINK_SKIPPED = 0`），长路径与 UNC 未测。
+- **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 Linux 跑出 122 passed（run #16）。
 - 真实语料只有 356 张 JPEG（§2.2）；PNG / GIF / WebP / TIFF / BMP / ICO / AVIF / HEIC / PSD / SVG / RAW 仍无真实样本，也没有损坏、截断、扩展名造假或并发修改的真实样本。§2.6 的 52 个合成夹具覆盖了这些格式的最小结构，但仍是手写最小头部与最小 EXIF / GPS / PNG 文本结构；MakerNotes、IFD1 缩略图、厂商变体、真实 RAW 未覆盖。
 - `FILE_CHANGED_DURING_READ` 的判定逻辑已有单测（§2.5），但没有真实并发修改的黑盒用例；`finish_consistency` 只看读取前后的大小与 mtime，同秒内同大小改写检测不到（按设计接受）。
 - 无权限输入未测（沙箱以高权限运行）。
