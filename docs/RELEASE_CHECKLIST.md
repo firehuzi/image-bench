@@ -1,20 +1,20 @@
 # Image Bench 0.1.0 发布清单
 
-**状态：** 执行中（2026-12-06）。静态 CRT 候选、CLI / Skill ZIP、SHA256SUMS 和独立 Windows VM 冒烟已完成；GitHub tag、Release 与资产上传尚未执行。发布态用 `released`；干净环境已验证，若没有新阻塞，正式 Release 不再使用 pre-release。
+**状态：** 已执行（2026-12-06 正式发布）。静态 CRT 候选、CLI / Skill ZIP、SHA256SUMS、独立 Windows VM 冒烟、仓库转公开、tag `v0.1.0`、GitHub Release 与资产上传均已完成。发布态用 `released`；Release 未勾选 pre-release。
 **范围：** 首个发布，Windows x64（`x86_64-pc-windows-msvc`）；Skill 包随发布附带。
-**依据：** `docs/SPEC_V0.1.md`（r3）、`TESTING.md`、`HANDOFF.md` 决策 1–22。
+**依据：** `docs/SPEC_V0.1.md`（r3）、`TESTING.md`、`HANDOFF.md` 决策 1–27。
 
 ## 0. 发布前冻结
 
-- [ ] 工作区干净，`main == origin/main`；记录 HEAD 与提交日期。
-- [ ] CI 全绿（`ci` / `audit` / `fuzz`），记录 run id 与日期。
+- [x] 工作区干净，`main == origin/main`；发布提交 `7fdd91c268e47ebb66d25defc163c3d6e474c9c5`（2026-12-06 10:14 +0800）。
+- [x] CI 全绿：发布提交的 `rust` / `msrv` / `versions` 三个 job 通过，run `47597155251`（2026-12-06）；`audit` / `fuzz` 是独立的定时 workflow，不在本次 push 里。
 - [x] 版本一致（2026-12-06 复核）：`Cargo.toml [workspace.package]`、`tool.json`、`skills/image-bench/SKILL.md` 里出现的 `0.1.0` 一致；`node scripts/check-versions.mjs` 通过。
 - [x] 已定：`tool.json` 的 `status` 在正式发布提交中从 `in-development` 改为 `released`。依据是同系列现有 `image-viewer/tool.json` 的取值，不新增 `release-candidate` 等未经定义的状态。
 - [x] 文档状态行与发布口径一致（2026-12-06 更新）：`README.md` 改为 0.1.0 并增加下载段；`HANDOFF.md` 改为 0.1.0 定版；`tool.json` 的 `status` 改为 `released`。
-- [ ] `cargo test --workspace --locked`；`RUSTFLAGS="-D warnings" cargo test --workspace`。
-- [ ] `cargo audit` 手动跑一次（每周 workflow 有约 7 天空窗），记录 0 vulnerabilities / 0 warnings。
-- [ ] 性能实测：至少 1 万文件目录与接近 300 MiB 上限的行为（SPEC §13）。**未做则发布说明不得写性能。**
-- [ ] 发布说明的能力边界先写好：真实语料只有 356 张 JPEG；PNG / GIF / WebP / TIFF 等只有合成夹具；ORF / RW2 无真机样本；文件符号链接与 UNC 本次为 SKIP。
+- [x] `cargo test --workspace --locked`；`RUSTFLAGS="-D warnings" cargo test --workspace`。由 CI 覆盖：`msrv` job 在 Linux 1.85 跑 `--locked`，`rust` job 在 Windows stable 跑并带 `-D warnings`。
+- [x] `cargo audit` 手动跑一次（每周 workflow 有约 7 天空窗），记录 0 vulnerabilities / 0 warnings。2026-12-06 发布前在宿主机执行：加载 1617 条 advisory，扫描 32 个依赖，退出码 0，无漏洞或 warning 输出。
+- [ ] 性能实测：至少 1 万文件目录与接近 300 MiB 上限的行为（SPEC §13）。**未做则发布说明不得写性能。** 本次未做，发布说明未写性能。
+- [x] 发布说明的能力边界先写好：真实语料只有 356 张 JPEG；PNG / GIF / WebP / TIFF 等只有合成夹具；ORF / RW2 无真机样本；文件符号链接与 UNC 本次为 SKIP。
 
 ## 1. 构建
 
@@ -64,7 +64,7 @@ Compress-Archive -Path skills\image-bench `
 - [x] CLI 包内容平铺：`image-bench.exe`、`LICENSE`、`README.md`。
 - [x] Skill 包根目录为 `image-bench\`（`SKILL.md`、`references\`、`examples\`）。若要走 Claude 的安装按钮，另存一份 `.skill` 扩展名——**该形式未验证，不要写成已可用**。
 - [x] 解压到空目录核对结构与文件数，并在解压目录运行 `--version`。
-- [ ] 生成校验和：
+- [x] 生成校验和（`target\package\SHA256SUMS.txt` 已生成，两个 ZIP 与 Release 资产一致）：
 
 ```powershell
 Get-ChildItem target\package -File | ForEach-Object {
@@ -78,12 +78,12 @@ Get-ChildItem target\package -File | ForEach-Object {
 ## 4. 发布
 
 - [x] `RELEASE_NOTES_v0.1.0.md` 已起草，包含下载资产、快速开始、格式、验证摘要、校验和与已知限制。
-- [ ] 仓库由 PRIVATE 转公开（不可逆）。2026-12-06 已清洗当前树里的本机用户路径；**git 历史仍含旧路径与 10 份内部交接文件，已明确接受**。
-- [ ] 公开后检查仓库 Settings：description / topics、Secret scanning 与 push protection。workflow 不需要任何仓库 Secret，只用 `secrets.GITHUB_TOKEN`。
-- [ ] 注释 tag：`git tag -a v0.1.0 -m "Image Bench 0.1.0"`，`git push origin v0.1.0`。
-- [ ] GitHub Release 标题 `Image Bench 0.1.0`；正文包含：一句话承诺、两条命令示例、格式矩阵、已知限制、验证摘要（测试数、Windows 路径 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL、相关 CI run id）、`schema_version = 1`、校验和。
-- [ ] 上传两个 zip 与 `SHA256SUMS.txt`。
-- [ ] 宿主 `gh` 未登录时用网页发布；不要把 token 写进脚本或仓库。
+- [x] 仓库由 PRIVATE 转公开（不可逆）。2026-12-06 已完成；当前树已清洗本机用户路径；**git 历史仍含旧路径与 10 份内部交接文件，已明确接受**。
+- [x] 公开后检查仓库 Settings：description / topics、Secret scanning 与 push protection。2026-12-06 已完成：description 与 7 个 topics 已设置，Secret scanning 与 push protection 已开启；workflow 不使用仓库 Secret，只用 `secrets.GITHUB_TOKEN`。
+- [x] 注释 tag：`v0.1.0` 打在发布提交 `7fdd91c268e47ebb66d25defc163c3d6e474c9c5` 上，已推送。
+- [x] GitHub Release [Image Bench 0.1.0](https://github.com/firehuzi/image-bench/releases/tag/v0.1.0) 已创建（2026-12-06 10:16 UTC+8，非 pre-release，已设为 latest）；正文包含一句话承诺、命令示例、格式矩阵、已知限制、验证摘要、`schema_version = 1` 与校验和。
+- [x] 上传两个 zip 与 `SHA256SUMS.txt`；GitHub API 摘要与本地一致，公开下载复核的 CLI ZIP 哈希为 `f8dbc17c…5770cb`。
+- [x] 宿主 `gh` 未登录时用网页发布；未把 token 写进脚本或仓库。
 - [x] 已定：首个 `v0.1.0` 原计划先勾选 **pre-release**，直到无 VC++ 运行库的独立 Windows 冒烟通过。2026-12-06 该冒烟已通过，因此若发布前没有新阻塞，正式 Release 不勾 pre-release；如有新阻塞则先保留 pre-release 并写清原因。
 
 ## 5. 干净环境冒烟（发布前或发布后 24 小时内）
@@ -101,16 +101,16 @@ Get-ChildItem target\package -File | ForEach-Object {
 
 | 项 | 值 |
 | --- | --- |
-| 发布日期 | 未发布 |
-| tag / commit | 未打 tag；候选构建提交待发布时记录 |
+| 发布日期 | 2026-12-06 10:16（UTC+8） |
+| tag / commit | `v0.1.0` / `7fdd91c268e47ebb66d25defc163c3d6e474c9c5` |
 | rustc | `rustc 1.100.1 (20ddd0171 2026-11-25)` |
 | 构建命令 | `$env:RUSTFLAGS='-C target-feature=+crt-static'; cargo build --release --locked --target x86_64-pc-windows-msvc` |
 | dumpbin 依赖（摘要） | `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll`；无 VC Runtime / MSVCP / api-ms-win-crt |
 | CLI zip SHA-256 | `f8dbc17c730d871abe2e8f77db5e9d83143e8a4a9a3cdfbca658493a6c5770cb`（462,721 B；2026-12-06 重建，仅包内 README 更新，exe 字节与冒烟版一致） |
 | Skill zip SHA-256 | `57f5313ae445fee89ad9f8dab3d721cf31a7d6206efbd6255bb8d748faaf69b1` |
-| CI run id | 候选构建后尚未提交；发布时补记 |
+| CI run id | `47597155251`（2026-12-06；`rust` / `msrv` / `versions` 全绿） |
 | 冒烟环境 | VirtualBox `7.2.22r175245` / Windows 11 Enterprise Eval 26H2 build 26300 / 无 Rust、VS、VC++ 运行库、Guest Additions |
-| 结论 | 候选包本地冒烟 PASS；尚未发布 |
+| 结论 | 正式发布：Release `v0.1.0` 非 pre-release，已设为 latest；仓库已公开 |
 
 ## 7. 明确不做 / 不承诺
 
