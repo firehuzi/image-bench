@@ -144,7 +144,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - 同步源码进副本时，先 `rm -rf /tmp/bench-p3/crates` 再 `cp -a .../crates`，避免旧文件残留。
 - 不要在沙箱里 `git init` / `git status`：FUSE 上容易留 `.git/index.lock`。交给宿主机。
 - PowerShell 5.1：`$ErrorActionPreference="Stop"` 下原生命令 stderr 会抛 `NativeCommandError`；`Join-Path` 不认绝对子路径。
-- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死 `C:\Users\xheih`。
+- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死具体用户目录。
 
 ## 6. 下一步（按顺序）
 

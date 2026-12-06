@@ -1,7 +1,7 @@
 # Image Bench — 会话交接
 
-**日期：** 2026-12-05
-**状态：** Phase 0–4 完成；Phase 5（QA）只剩文件符号链接 / UNC 等环境缺口；Phase 6（发布）进行中——0.1.0 静态 CRT 候选已打包并通过独立 Windows VM 冒烟，tag 与 Release 尚未创建
+**日期：** 2026-12-06
+**状态：** 0.1.0 已定版；Phase 0–5 完成；Phase 6（发布）物料与干净环境冒烟完成，tag / GitHub Release 见仓库 Releases。仍待补：文件符号链接与 UNC 的权限环境复测、>260 不承诺、真实非 JPEG / RAW 语料、性能实测
 **规格：** `docs/SPEC_V0.1.md`（r3，已确认，唯一实现依据）
 **审计：** `docs/PARSER_AUDIT.md`
 
@@ -17,9 +17,9 @@
 - 输出结构在 `bench-core::models`：`Envelope`、`IdentifyData/Item`、`MetaData/Item`、`MetadataOutput` 及分段输出。
 - Windows x64 与 stable 1.100.1 已验收；真实语料已跑 356 张 JPEG（`identify` 因 OneDrive 瞬时物化错误 1 项、`partial` exit 3；`meta` 356/356 成功）。**MSRV 1.85 已在 CI 实测通过**（由 1.80 上调：`clap 4.6.10` / `windows-sys 0.101.0` 要求 1.85 与 edition 2024）。属性测试加入后的 run #16 为 Windows 121 / Linux 122；加入并发用例后的当前 run #21 为 Windows 122 / Linux 123。两个 fuzz target 已在 Linux 沙箱各跑 20 万次无 crash，并接入每周限时 CI job（`fuzz.yml`，不阻塞 push/PR）；默认 300 秒 dispatch 已由 Fuzz run #3 实际跑通。其它格式仍无真实样本。
 - `Cargo.lock` 已刷新（`serde_json 1.0.154`）；两条 manifest 警告已通过成员继承 `authors` / `rust-version` 修复，复跑确认警告消失、105 passed。
-- **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill ZIP 未打。
-- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 三个 job 全绿，Dependency audit run #1 与 Fuzz run #2 / [#3](https://github.com/firehuzi/image-bench/actions/runs/47501701428) 也成功。0.1.0 静态 CRT 候选已打包并通过独立 Windows VM 冒烟；尚未打 tag 或创建 Release。
-- 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-05_PHASE5_PERMISSION_WINDOWS.md`。
+- **Skill 已在宿主机上按真实 CLI 输出逐工作流跑过：** `scripts/verify-skill.ps1` 完成 **174 项检查、0 失败、0 跳过**；Skill 包已打包为 `image-bench-skills-0.1.0.zip`。
+- Git 仓库已初始化为 `main`，首次提交 `949977a` 已推送到私有 GitHub 仓库；[CI run #21](https://github.com/firehuzi/image-bench/actions/runs/47500570629) 三个 job 全绿，Dependency audit run #1 与 Fuzz run #2 / [#3](https://github.com/firehuzi/image-bench/actions/runs/47501701428) 也成功。0.1.0 静态 CRT 候选已打包并通过独立 Windows VM 冒烟；发布物见 Releases。
+- 最新会话交接：`HANDOFF_IMAGE_BENCH_2026-12-06_PHASE6_RELEASE.md`。
 - Image Viewer 停在 v1.1.0，本工具不改它。
 
 ## 1. 本次会话（Phase 4）做了什么
@@ -213,9 +213,9 @@ RUSTFLAGS="-D warnings" cargo test --workspace
 - CLI 的 limit 兜底已有单测；`bench-core` 不会把 limit 作为 `Err` 返回，该分支从 core 不可达，按决策 21 保留为防御（代码已注明）。
 - item schema 已补，且 `verify-fixtures.ps1` / `verify-skill.ps1` 会校验；校验随 `rust` job 在 CI 执行，但仍内嵌在脚本里，不是独立步骤。
 - 文本条目重复键折叠、`--max-files` 警告无 path、table 列不稳定。
-- Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill ZIP 未打。
+- Skill 文档已在宿主机按真实 CLI 输出逐工作流执行，`verify-skill.ps1` 174/174 通过；Skill 包已打包。
 - ~~SPEC §6.2 说 TIFF-based RAW 分流是 `heuristic`，实现只对 SVG 给 `heuristic`，RAW 签名报 `certain`~~：2026-12-05 已按决策 22 升 r3 修正 SPEC §6.2，实现不动。
-- `cargo-audit` 宿主机已跑通，并配置为每周独立 workflow；未打 release。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
+- `cargo-audit` 宿主机已跑通，并配置为每周独立 workflow；0.1.0 发布见 Releases。CI 的 `rust` job 只跑 Windows stable 且未加 `--locked`；Linux 的 `#[cfg(unix)]` 用例只由 `msrv` job 覆盖。
 
 **任何未测试能力不得写成通过。**
 

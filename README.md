@@ -4,7 +4,11 @@ Image Bench 是 Micro Tools Lab（刃研社旗下）的图片文件检测与元�
 
 **承诺：** 按内容而非扩展名判断图片的真实格式，读出常用元数据；全程只读、不上传；同一输入产生同一 JSON。
 
-**状态：** Phase 4（2026-12-05），Phase 5 进行中。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已就绪；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）；`scripts/make-fixtures.ps1` 生成 52 个最小夹具，`scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 做 CLI、Skill、schema 与只读断言。测试：Windows x64 **123 passed**，Linux MSRV **124 passed**；CI run #21 三个 job 全绿，并在 CI 中完成夹具验证 **210/210** 与 Skill 工作流验证 **174/174**，均 0 failure、0 skip。cargo-audit 0.23.0 扫描 32 个依赖，**0 vulnerabilities / 0 warnings**。**MSRV 1.85 已验证；两个 fuzz target 已在 Linux 沙箱、10 秒 CI 冒烟和默认 300 秒 dispatch（Fuzz run #3）中通过（不是持续 fuzz）；真实语料已用 356 张 JPEG 跑通（其它格式仍缺）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+**状态：** 0.1.0（2026-12-06）。格式检测、头部解析、元数据读取、`identify` / `meta` 的 CLI 接线（JSON 信封、退出码、遍历排序截断、`consistent`、table、`--redact gps`）与 `skills/image-bench/` 已定版；机器可读 schema 在 `schema/`（信封 + identify / meta 的 data）；`scripts/make-fixtures.ps1` 生成 52 个最小夹具，`scripts/verify-fixtures.ps1` 与 `scripts/verify-skill.ps1` 做 CLI、Skill、schema 与只读断言。测试：Windows x64 **123 passed**，Linux MSRV **124 passed**；CI 三个 job 全绿，夹具验证 **210/210**、Skill 工作流验证 **174/174**，均 0 failure、0 skip；cargo-audit **0 vulnerabilities / 0 warnings**。**MSRV 1.85 已验证；两个 fuzz target 已通过 10 秒与 300 秒 dispatch（不是持续 fuzz）；真实语料 356 张 JPEG；0.1.0 候选包已在无 Rust / Visual Studio / VC++ 运行库的独立 Windows 11 VM 中冒烟通过（`RESULT=PASS`）。** 解析器审计见 [docs/PARSER_AUDIT.md](docs/PARSER_AUDIT.md)。
+
+## 下载
+
+从 [Releases](https://github.com/firehuzi/image-bench/releases) 下载 `image-bench-0.1.0-x86_64-pc-windows-msvc.zip`，解压后直接运行；静态 CRT，不需要 Rust、Visual Studio 或 VC++ 运行库。Agent Skill 包为 `image-bench-skills-0.1.0.zip`，根目录为 `image-bench/`。变更与校验和见 [RELEASE_NOTES_v0.1.0.md](RELEASE_NOTES_v0.1.0.md)。
 
 ## 命令
 

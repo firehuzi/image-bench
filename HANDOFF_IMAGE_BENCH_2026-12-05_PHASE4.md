@@ -79,7 +79,7 @@ skills/image-bench/
 - `RUSTFLAGS="-D warnings"`：exit 0。第一次有 2 条 manifest 警告（`authors` / `rust-version` 未继承）；补成员继承后复跑，警告消失、仍 105 passed。
 - `--version`：`image-bench 0.1.0`，exit 0。`Cargo.lock` 已刷新，`serde_json 1.0.154`。
 - `cargo-audit` 未安装，跳过。
-- 真实语料（`C:/Users/xheih/OneDrive/Pictures/已保存的图片`，356 张 JPEG）：`identify` 355 项 + 1 个 OneDrive 瞬时 `IO_ERROR`（os 389，`partial` exit 3）；随后 `meta` 356/356 成功（exit 0）。EXIF parsed 169 / absent 187；GPS redacted 31 / absent 325；ICC 16、XMP 49、IPTC 31；`damaged` 0、`consistent=false` 0、扩展名不符 0。产物哈希见 `TESTING.md` §2.2。
+- 真实语料（`%USERPROFILE%\OneDrive\Pictures\已保存的图片`，356 张 JPEG）：`identify` 355 项 + 1 个 OneDrive 瞬时 `IO_ERROR`（os 389，`partial` exit 3）；随后 `meta` 356/356 成功（exit 0）。EXIF parsed 169 / absent 187；GPS redacted 31 / absent 325；ICC 16、XMP 49、IPTC 31；`damaged` 0、`consistent=false` 0、扩展名不符 0。产物哈希见 `TESTING.md` §2.2。
 
 **未做：**
 

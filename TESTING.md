@@ -53,7 +53,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 ### 2.2 真实语料验收（2026-12-05）
 
-**语料：** `C:/Users/xheih/OneDrive/Pictures/已保存的图片`，递归，356 个 JPEG，大小 5,184–707,476 B。
+**语料：** `%USERPROFILE%\OneDrive\Pictures\已保存的图片`，递归，356 个 JPEG，大小 5,184–707,476 B。
 
 - `identify`：`status = partial`，exit 3；355 个成功项，1 个 `IO_ERROR`。
   - 失败文件 `WeChatImage635789455347106095.jpg`，错误 `云操作不成功。 (os error 389)`，发生在 OneDrive 按需物化期间，是瞬时读取失败。
@@ -275,7 +275,7 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 
 | 检查 | 实际结果 | 结论 |
 | --- | --- | --- |
-| 候选 ZIP | 478,341 B；SHA-256 `8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875` | PASS |
+| 候选 ZIP（VM 冒烟版） | 478,341 B；SHA-256 `8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875` | PASS |
 | 静态 CRT EXE | 1,078,784 B；SHA-256 `5e824433b03373931ffec01fb935ee35ddef3159f9719cfa01efd07f1ea7645d` | PASS |
 | 导入 DLL | `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll` | 无 VCRuntime / MSVCP / api-ms-win-crt 依赖 |
 | `--version` | `image-bench 0.1.0`，exit 0 | PASS |
@@ -286,6 +286,8 @@ PA-11 已修：TIFF 条目数超过上限时不再从 `cap*12` 读 `next`，链�
 | 只读 | 样例前后 SHA-256 相同 | PASS |
 
 自动脚本最后输出 `RESULT=PASS`，结果文件为 VM 内 `C:\ib-smoke\result.txt`。该冒烟验证的是候选 ZIP 在无 Rust / Visual Studio / VC++ 运行库环境可运行，不代表其它未测能力已通过。
+
+发布前重建（2026-12-06 04:22）：候选 ZIP 打包后 README 才改为 0.1.0 定版，因此以同一 `image-bench.exe`（SHA-256 `5e824433b03373931ffec01fb935ee35ddef3159f9719cfa01efd07f1ea7645d` 不变）与更新后的 README 重新打包。发布用 CLI ZIP 为 462,721 B、SHA-256 `f8dbc17c730d871abe2e8f77db5e9d83143e8a4a9a3cdfbca658493a6c5770cb`。重建后未再在 VM 内解压复跑；因二进制字节未变，上表 exe 级冒烟结论仍适用，README 变更不涉及可执行行为。
 
 - 并发用例加入后：Windows 122、Linux MSRV 123 passed（run #21）；再加无权限用例后，Windows 123、Linux MSRV 124 passed（run #25）。Windows junction / 重解析点、长路径 ≤260 与 ACL 已实际通过，长路径 >260 仅记录，文件符号链接与 UNC 因环境权限不足跳过；结果见 §5.1。
 - **MSRV 1.85 已在 CI 验证**：`Cargo.lock` 为 v4（Cargo 1.83+），且 `clap` / `clap_builder` 4.6.10、`clap_derive` 4.6.9、`windows-sys` 0.101.0 声明 `rust-version = "1.85"`（edition 2024），1.80 / 1.83 都不成立。CI 的 1.85.0 + `--locked` job 在 run #16 跑出 122 passed，并在当前 run #21 跑出 123 passed。

@@ -36,7 +36,7 @@ Expand-Archive .\image-bench-0.1.0-x86_64-pc-windows-msvc.zip .\image-bench
 ## 校验
 
 ```text
-8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875  image-bench-0.1.0-x86_64-pc-windows-msvc.zip
+f8dbc17c730d871abe2e8f77db5e9d83143e8a4a9a3cdfbca658493a6c5770cb  image-bench-0.1.0-x86_64-pc-windows-msvc.zip
 57f5313ae445fee89ad9f8dab3d721cf31a7d6206efbd6255bb8d748faaf69b1  image-bench-skills-0.1.0.zip
 ```
 

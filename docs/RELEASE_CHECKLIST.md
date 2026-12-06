@@ -8,9 +8,9 @@
 
 - [ ] 工作区干净，`main == origin/main`；记录 HEAD 与提交日期。
 - [ ] CI 全绿（`ci` / `audit` / `fuzz`），记录 run id 与日期。
-- [ ] 版本一致：`Cargo.toml [workspace.package]`、`tool.json`、`skills/image-bench/SKILL.md` 里出现的 `0.1.0` 一致；`node scripts/check-versions.mjs` 通过。
+- [x] 版本一致（2026-12-06 复核）：`Cargo.toml [workspace.package]`、`tool.json`、`skills/image-bench/SKILL.md` 里出现的 `0.1.0` 一致；`node scripts/check-versions.mjs` 通过。
 - [x] 已定：`tool.json` 的 `status` 在正式发布提交中从 `in-development` 改为 `released`。依据是同系列现有 `image-viewer/tool.json` 的取值，不新增 `release-candidate` 等未经定义的状态。
-- [ ] 文档状态行与发布口径一致：`README.md` 的“状态”仍写 Phase 5 进行中，`HANDOFF.md` 仍写 Phase 6 未开始；发布时一并更新。
+- [x] 文档状态行与发布口径一致（2026-12-06 更新）：`README.md` 改为 0.1.0 并增加下载段；`HANDOFF.md` 改为 0.1.0 定版；`tool.json` 的 `status` 改为 `released`。
 - [ ] `cargo test --workspace --locked`；`RUSTFLAGS="-D warnings" cargo test --workspace`。
 - [ ] `cargo audit` 手动跑一次（每周 workflow 有约 7 天空窗），记录 0 vulnerabilities / 0 warnings。
 - [ ] 性能实测：至少 1 万文件目录与接近 300 MiB 上限的行为（SPEC §13）。**未做则发布说明不得写性能。**
@@ -78,6 +78,8 @@ Get-ChildItem target\package -File | ForEach-Object {
 ## 4. 发布
 
 - [x] `RELEASE_NOTES_v0.1.0.md` 已起草，包含下载资产、快速开始、格式、验证摘要、校验和与已知限制。
+- [ ] 仓库由 PRIVATE 转公开（不可逆）。2026-12-06 已清洗当前树里的本机用户路径；**git 历史仍含旧路径与 10 份内部交接文件，已明确接受**。
+- [ ] 公开后检查仓库 Settings：description / topics、Secret scanning 与 push protection。workflow 不需要任何仓库 Secret，只用 `secrets.GITHUB_TOKEN`。
 - [ ] 注释 tag：`git tag -a v0.1.0 -m "Image Bench 0.1.0"`，`git push origin v0.1.0`。
 - [ ] GitHub Release 标题 `Image Bench 0.1.0`；正文包含：一句话承诺、两条命令示例、格式矩阵、已知限制、验证摘要（测试数、Windows 路径 4 PASS / 2 SKIP / 2 RECORD / 0 FAIL、相关 CI run id）、`schema_version = 1`、校验和。
 - [ ] 上传两个 zip 与 `SHA256SUMS.txt`。
@@ -104,7 +106,7 @@ Get-ChildItem target\package -File | ForEach-Object {
 | rustc | `rustc 1.100.1 (20ddd0171 2026-11-25)` |
 | 构建命令 | `$env:RUSTFLAGS='-C target-feature=+crt-static'; cargo build --release --locked --target x86_64-pc-windows-msvc` |
 | dumpbin 依赖（摘要） | `kernel32.dll`、`KERNEL32.dll`、`ntdll.dll`、`api-ms-win-core-synch-l1-2-0.dll`；无 VC Runtime / MSVCP / api-ms-win-crt |
-| CLI zip SHA-256 | `8fd88704e2bb4e326c764a52276332e9a3993cc2f478538d4769d0f20854e875` |
+| CLI zip SHA-256 | `f8dbc17c730d871abe2e8f77db5e9d83143e8a4a9a3cdfbca658493a6c5770cb`（462,721 B；2026-12-06 重建，仅包内 README 更新，exe 字节与冒烟版一致） |
 | Skill zip SHA-256 | `57f5313ae445fee89ad9f8dab3d721cf31a7d6206efbd6255bb8d748faaf69b1` |
 | CI run id | 候选构建后尚未提交；发布时补记 |
 | 冒烟环境 | VirtualBox `7.2.22r175245` / Windows 11 Enterprise Eval 26H2 build 26300 / 无 Rust、VS、VC++ 运行库、Guest Additions |

@@ -75,7 +75,7 @@ target/host-acceptance*.txt / identify.json / meta.json   # gitignored，验收�
 - `cargo run -p image-bench-cli -- --version` → `image-bench 0.1.0`，exit 0。
 - `cargo-audit` 未安装，跳过。
 
-**真实语料**（`C:/Users/xheih/OneDrive/Pictures/已保存的图片`，递归，356 个 JPEG）
+**真实语料**（`%USERPROFILE%\OneDrive\Pictures\已保存的图片`，递归，356 个 JPEG）
 
 - `identify`：`partial`，exit 3；355 项 + 1 个 `IO_ERROR`。失败文件 `WeChatImage635789455347106095.jpg`，`云操作不成功。 (os error 389)`，OneDrive 物化期间瞬时错误；同一文件随后在 `meta` 成功读出。
 - `meta`：`success`，exit 0，356/356。

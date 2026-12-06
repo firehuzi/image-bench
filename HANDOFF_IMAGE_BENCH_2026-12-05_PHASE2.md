@@ -136,7 +136,7 @@ cargo test --workspace
 - 旧的 `/tmp/bench-check` 目录可能删不掉（`Operation not permitted`）；换新目录名，不要纠缠。
 - 不要在沙箱里跑 `git init` / `git status`：FUSE 上容易留 `.git/index.lock`。交给宿主机。
 - PowerShell 5.1：`$ErrorActionPreference="Stop"` 下原生命令 stderr 会抛 `NativeCommandError`；`Join-Path` 不认绝对子路径。
-- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死 `C:\Users\xheih`。
+- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死具体用户目录。
 
 ## 6. 下一步（Phase 3，按顺序）
 

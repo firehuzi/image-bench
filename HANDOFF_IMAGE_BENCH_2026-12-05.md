@@ -56,7 +56,7 @@ image-bench/
 - `node scripts/check-versions.mjs`：`Cargo.toml` 与 `tool.json` 一致 `0.1.0`，两个 crate 均为 `version.workspace = true`。
 - 三个 `Cargo.toml`（tomli）、`tool.json` 与 schema（JSON）、`ci.yml`（PyYAML）均可解析。
 - Rust 文件用 tree-sitter 解析无 ERROR。
-- 仓库内无绝对用户路径（`C:\Users\xheih` / `xheih`）。
+- 仓库内无绝对用户路径（具体用户目录 / 用户名）。
 
 **环境说明（重要）：** 沙箱没有 cargo / rustc。本次用 apt 下载并解包 Rust 1.75 到 `/tmp/rustroot`，在 `/tmp/bench-check` 副本里运行测试。副本把 `clap` 钉在 `4.4.18`、`thiserror` 钉在 `2.0.0`，只为适配 1.75；**仓库声明仍是 `clap = "4"`、`thiserror = "2"`，不要把这组 pin 写进仓库**。
 
@@ -104,7 +104,7 @@ rustc --version   # 1.75.0
 - 1.75 需要把依赖钉旧：临时副本里 `clap = "=4.4.18"`、`thiserror = "=2.0.0"`；最新 `clap_lex` 用 `edition2024`，最新 `thiserror-impl` 用 1.77 才稳定的 `last_chunk`。
 - 不要在沙箱里跑 `git init` / `git status`：FUSE 上容易留 `.git/index.lock`，删除还要 `allow_cowork_file_delete`。交给宿主机。
 - PowerShell 5.1：`$ErrorActionPreference="Stop"` 下原生命令 stderr 会抛 `NativeCommandError`；`Join-Path` 不认绝对子路径。
-- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死 `C:\Users\xheih`。
+- 新记录用 `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`，不写死具体用户目录。
 
 ## 7. 边界
 
